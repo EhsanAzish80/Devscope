@@ -19,6 +19,7 @@ from devscope.analyzers.hotspots import HotspotDetector
 from devscope.analyzers.scoring import ScoringEngine
 from devscope.analyzers.tests import TestDetector
 from devscope.cache import CacheManager
+from devscope.config import ReviewConfig, load_config
 from devscope.models import AnalysisResult
 from devscope.utils import get_gitignore_matcher, is_binary_file
 
@@ -106,6 +107,7 @@ class CodebaseAnalyzer:
         enable_intelligence: bool = True,
         cache_manager: Optional[CacheManager] = None,
         max_hotspots: int = 10,
+        config: Optional[ReviewConfig] = None,
     ):
         """Initialize the analyzer.
 
@@ -116,6 +118,7 @@ class CodebaseAnalyzer:
             cache_manager: Optional cache manager for performance
             max_hotspots: Maximum review areas to retain (comparisons request all)
         """
+        self.config = config if config is not None else load_config(root_path)
         self.max_hotspots = max_hotspots
         self.root_path = root_path
         self.detect_git = detect_git
@@ -157,8 +160,14 @@ class CodebaseAnalyzer:
         Returns:
             True if path should be skipped
         """
-        # Check if any part matches skip dirs
-        for part in path.parts:
+        try:
+            relative = path.relative_to(self.root_path)
+        except ValueError:
+            return True
+        if path.is_symlink() or not self.config.includes(relative.as_posix()):
+            return True
+        # Only repository-relative components determine exclusion.
+        for part in relative.parts:
             if part in self.SKIP_DIRS or part.startswith("."):
                 return True
 
@@ -340,8 +349,13 @@ class CodebaseAnalyzer:
         )
 
         # Dependency detection
-        dependency_detector = DependencyDetector(self.root_path)
-        dependencies = dependency_detector.detect_all()
+        dependencies = []
+        for package in self.config.packages or [""]:
+            dependency_detector = DependencyDetector(self.root_path / package)
+            for info in dependency_detector.detect_all():
+                info.manifest_file = (Path(package) / info.manifest_file).as_posix()
+                if self.config.includes(info.manifest_file):
+                    dependencies.append(info)
 
         # Git intelligence
         git_intel = GitIntelligence(self.root_path)

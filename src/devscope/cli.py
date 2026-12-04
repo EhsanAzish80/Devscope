@@ -877,6 +877,159 @@ def inject(
         sys.exit(1)
 
 
+@cli.command()
+@click.argument("path", type=click.Path(exists=True, file_okay=False), default=".")
+@click.option("--base", required=True, help="Target branch/ref; policy comes from this commit")
+@click.option("--head", default="HEAD", show_default=True)
+@click.option("--config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--package",
+    "packages",
+    multiple=True,
+    help="Repository-relative package directory (repeatable)",
+)
+@click.option(
+    "--coverage", "coverage_path", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.option(
+    "--coverage-commit",
+    help="Commit for which the supplied coverage was generated; must match head",
+)
+@click.option("--coverage-root", help="Source-root prefix recorded by the coverage producer")
+@click.option(
+    "--baseline", "baseline_path", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.option(
+    "--fail-on-new",
+    is_flag=True,
+    help="Exit 2 for new configured warnings; old/accepted warnings do not fail",
+)
+@click.option("--repo-url", help="HTTPS GitHub repository URL for source links")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["terminal", "markdown", "json", "html"]),
+    default="terminal",
+)
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
+def review(
+    path: str,
+    base: str,
+    head: str,
+    config: Optional[Path],
+    packages: tuple[str, ...],
+    coverage_path: Optional[Path],
+    coverage_commit: Optional[str],
+    coverage_root: Optional[str],
+    baseline_path: Optional[Path],
+    fail_on_new: bool,
+    repo_url: Optional[str],
+    output_format: str,
+    output: Optional[Path],
+) -> None:
+    """Prioritize PR review with history, coverage and new-issue-only gates."""
+    import subprocess
+    import xml.etree.ElementTree as ET
+
+    from devscope.reports import report_html, report_markdown
+    from devscope.review import review_repository
+
+    try:
+        result = review_repository(
+            Path(path),
+            base,
+            head,
+            config,
+            packages,
+            coverage_path,
+            coverage_commit,
+            coverage_root,
+            baseline_path,
+        )
+        rendered = (
+            json.dumps(result, indent=2, sort_keys=True)
+            if output_format == "json"
+            else report_html(result, repo_url)
+            if output_format == "html"
+            else report_markdown(result, repo_url)
+        )
+        if output:
+            output.write_text(rendered + "\n", encoding="utf-8")
+        elif output_format == "terminal":
+            console.print(Markdown(rendered))
+        else:
+            click.echo(rendered)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        IndexError,
+        ET.ParseError,
+        subprocess.CalledProcessError,
+    ) as error:
+        raise click.ClickException(f"Review failed: {error}") from error
+    if fail_on_new and result["new_warnings"]:
+        raise click.exceptions.Exit(2)
+
+
+@cli.command()
+@click.argument("path", type=click.Path(exists=True, file_okay=False), default=".")
+@click.option("--config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=".devscope-baseline.json",
+    show_default=True,
+)
+def baseline(path: str, config: Optional[Path], output: Path) -> None:
+    """Accept current file-size findings; commit this file to the target branch."""
+    from devscope.review import create_baseline
+
+    try:
+        output.write_text(
+            json.dumps(create_baseline(Path(path).resolve(), config), indent=2, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
+    except (OSError, ValueError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(f"Baseline saved to {output}")
+
+
+@cli.command()
+@click.argument("path", type=click.Path(exists=True, file_okay=False), default=".")
+@click.option("--config", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["terminal", "markdown", "json", "html"]),
+    default="terminal",
+)
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
+def onboard(path: str, config: Optional[Path], output_format: str, output: Optional[Path]) -> None:
+    """Map modules, entry-point candidates, manifests, tests and declared commands."""
+    from devscope.onboarding import onboarding_map
+    from devscope.reports import report_html, report_markdown
+
+    try:
+        result = onboarding_map(Path(path), config)
+        rendered = (
+            json.dumps(result, indent=2, sort_keys=True)
+            if output_format == "json"
+            else report_html(result)
+            if output_format == "html"
+            else report_markdown(result)
+        )
+        if output:
+            output.write_text(rendered + "\n", encoding="utf-8")
+        elif output_format == "terminal":
+            console.print(Markdown(rendered))
+        else:
+            click.echo(rendered)
+    except (OSError, ValueError) as error:
+        raise click.ClickException(str(error)) from error
+
+
 def main() -> None:
     """Entry point for the CLI."""
     cli()
