@@ -6,10 +6,13 @@ from pathlib import Path
 from typing import Optional
 
 import click
+from rich.columns import Columns
 from rich.console import Console
+from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
+from rich.text import Text
 
 from devscope import __version__
 from devscope.analyzer import CodebaseAnalyzer
@@ -34,13 +37,17 @@ console = Console()
 
 def print_banner() -> None:
     """Display the startup banner."""
-    banner = f"""
-[bold cyan]╔═══════════════════════════════════════╗[/bold cyan]
-[bold cyan]║[/bold cyan]     [bold white]devscope[/bold white] [dim]v{__version__}[/dim]              [bold cyan]║[/bold cyan]
-[bold cyan]║[/bold cyan]  [dim]Code Intelligence at a glance[/dim]   [bold cyan]║[/bold cyan]
-[bold cyan]╚═══════════════════════════════════════╝[/bold cyan]
-    """
-    console.print(banner)
+    console.print(
+        Panel(
+            Text.assemble(
+                ("devscope", "bold cyan"),
+                (f"  v{__version__}\n", "dim"),
+                "Code intelligence at a glance",
+            ),
+            border_style="cyan",
+            expand=False,
+        )
+    )
 
 
 def format_number(num: int) -> str:
@@ -84,7 +91,14 @@ def create_health_panel(result: AnalysisResult) -> Panel:
     health = result.health_score
 
     # Color code the grade
-    grade_colors = {"A": "green", "B": "green", "C": "yellow", "D": "orange", "F": "red"}
+    grade_colors = {
+        "A": "green",
+        "B": "green",
+        "C": "yellow",
+        "D": "dark_orange",
+        "E": "dark_orange",
+        "F": "red",
+    }
     grade_color = grade_colors.get(health.maintainability_grade, "white")
 
     # Create content
@@ -98,7 +112,7 @@ def create_health_panel(result: AnalysisResult) -> Panel:
     for component, score in sorted(health.score_breakdown.items()):
         bar_length = int(score / 5)
         bar = "█" * bar_length
-        content += f"\\n  {component}: {score:.1f}/100 [{bar:20}]"
+        content += f"\n  {component}: {score:.1f}/100 [{bar:20}]"
 
     content += "\n\n[dim]Heuristic signals, not measured code coverage or complexity.[/dim]"
     return Panel(content, title="💊 Code Health", border_style="green")
@@ -140,7 +154,7 @@ def create_hotspots_panel(result: AnalysisResult) -> Panel:
         elif hotspot.risk_score > 50:
             risk_color = "yellow"
         else:
-            risk_color = "orange"
+            risk_color = "dark_orange"
 
         content += f"[{risk_color}]•[/{risk_color}] {hotspot.file_path}\n"
         content += f"  [dim]Score: {hotspot.risk_score:.0f} | LOC: {hotspot.lines_of_code} | {hotspot.reason}[/dim]\n\n"
@@ -319,7 +333,8 @@ def print_ci_summary(result: AnalysisResult, ci_result: CIResult) -> None:
             "A": "green",
             "B": "green",
             "C": "yellow",
-            "D": "orange",
+            "D": "dark_orange",
+            "E": "dark_orange",
             "F": "red",
         }.get(health.maintainability_grade, "white")
 
@@ -358,6 +373,36 @@ def print_ci_summary(result: AnalysisResult, ci_result: CIResult) -> None:
 def cli() -> None:
     """devscope - Code intelligence at a glance."""
     pass
+
+
+@cli.command()
+@click.argument("path", type=click.Path(exists=True, file_okay=False), default=".")
+@click.option("--base", required=True, help="Target branch/ref; compares from its merge base")
+@click.option("--head", default="HEAD", show_default=True, help="Committed PR head ref")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["terminal", "markdown", "json"]),
+    default="terminal",
+)
+def compare(path: str, base: str, head: str, output_format: str) -> None:
+    """Compare committed PR changes against their branch point."""
+    import subprocess
+
+    from devscope.comparison import compare_revisions, comparison_markdown
+
+    try:
+        result = compare_revisions(Path(path).resolve(), base, head)
+    except (subprocess.CalledProcessError, OSError, ValueError) as error:
+        raise click.ClickException(
+            "Cannot compare revisions. Check refs and fetch full Git history."
+        ) from error
+    if output_format == "json":
+        click.echo(json.dumps(result, indent=2, sort_keys=True))
+    elif output_format == "markdown":
+        click.echo(comparison_markdown(result))
+    else:
+        console.print(Markdown(comparison_markdown(result)))
 
 
 @cli.command()
@@ -446,11 +491,31 @@ def scan(
                 console.print("[bold cyan]═══ Detailed Intelligence ═══[/bold cyan]\n")
 
                 # Row 1: Complexity and Tests
-                console.print(create_complexity_panel(result), create_tests_panel(result))
+                console.print(
+                    Columns(
+                        [create_complexity_panel(result), create_tests_panel(result)],
+                        equal=True,
+                        expand=True,
+                    )
+                    if console.width >= 100
+                    else create_complexity_panel(result)
+                )
+                if console.width < 100:
+                    console.print(create_tests_panel(result))
                 console.print()
 
                 # Row 2: Dependencies and Git
-                console.print(create_dependencies_panel(result), create_git_panel(result))
+                console.print(
+                    Columns(
+                        [create_dependencies_panel(result), create_git_panel(result)],
+                        equal=True,
+                        expand=True,
+                    )
+                    if console.width >= 100
+                    else create_dependencies_panel(result)
+                )
+                if console.width < 100:
+                    console.print(create_git_panel(result))
                 console.print()
 
                 # Hotspots (full width)
