@@ -104,7 +104,6 @@ class IndexStore:
         if not shas:
             return
         values = [(sha,) for sha in shas]
-        self.connection.executemany("DELETE FROM bug_intro WHERE intro_sha = ?", values)
         self.connection.executemany("DELETE FROM bug_intro WHERE fix_sha = ?", values)
         self.connection.executemany("DELETE FROM file_changes WHERE commit_sha = ?", values)
         self.connection.executemany("DELETE FROM commits WHERE sha = ?", values)

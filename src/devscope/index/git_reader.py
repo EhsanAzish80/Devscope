@@ -250,8 +250,18 @@ class GitReader:
         """Blame several inclusive ranges in one move/copy-aware call."""
         args = ["blame", "--line-porcelain", "-w", "-M", "-C"]
         ignore_revs = self.root / ".git-blame-ignore-revs"
-        if ignore_revs.is_file():
-            args.append("--ignore-revs-file=.git-blame-ignore-revs")
         for start, end in ranges:
             args.append(f"-L{start},{end}")
-        return self.run(self.root, *args, revision, "--", path)
+        if not ignore_revs.is_file():
+            return self.run(self.root, *args, revision, "--", path)
+        try:
+            return self.run(
+                self.root,
+                *args,
+                "--ignore-revs-file=.git-blame-ignore-revs",
+                revision,
+                "--",
+                path,
+            )
+        except GitError:
+            return self.run(self.root, *args, revision, "--", path)

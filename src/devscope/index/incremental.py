@@ -16,6 +16,7 @@ from devscope.szz.fix_detector import is_fix_message
 
 DEFAULT_SINCE = "3 years ago"
 DEFAULT_MAX_COMMITS = 5_000
+ENGINE_VERSION = 2
 MAX_FIX_FILES = 50
 MAX_FIX_LINES = 5_000
 
@@ -113,7 +114,8 @@ class RepositoryIndexer:
         )
         with IndexStore(self.path) as store:
             previous_head = store.get_meta("head")
-            needs_rebuild = rebuild
+            stored_engine_version = store.get_meta("engine_version")
+            needs_rebuild = rebuild or stored_engine_version != str(ENGINE_VERSION)
             if previous_head and not self.git.is_ancestor(previous_head, head):
                 needs_rebuild = True
             existing = {str(row[0]) for row in store.rows("SELECT sha FROM commits")}
@@ -136,6 +138,7 @@ class RepositoryIndexer:
                 self._rebuild_cochange(store)
                 store.set_meta("head", head)
                 store.set_meta("settings", settings)
+                store.set_meta("engine_version", str(ENGINE_VERSION))
                 store.connection.commit()
             except Exception:
                 store.connection.rollback()
@@ -212,8 +215,11 @@ class RepositoryIndexer:
             for row in store.rows("SELECT sha, committed_at, files_changed FROM commits")
         }
         missing = sorted({item.intro_sha for item in evidence}.difference(intro_metadata))
-        for sha, info in self.git.commit_infos(missing).items():
-            intro_metadata[sha] = (info.committed_at, len(self.git.changes(sha)))
+        missing_infos = self.git.commit_infos(missing)
+        missing_changes = self.git.changes_many(missing)
+        for sha, info in missing_infos.items():
+            changes = missing_changes[sha] if sha in missing_changes else self.git.changes(sha)
+            intro_metadata[sha] = (info.committed_at, len(changes))
 
         evidence = [item for item in evidence if intro_metadata[item.intro_sha][1] <= MAX_FIX_FILES]
 

@@ -11,8 +11,8 @@ from typing import Any
 from click.testing import CliRunner
 
 from devscope.cli import cli
-from devscope.index.git_reader import GitReader
-from devscope.index.incremental import RepositoryIndexer
+from devscope.index.git_reader import GitError, GitReader
+from devscope.index.incremental import ENGINE_VERSION, RepositoryIndexer
 from devscope.szz.filters import is_ignored_line, is_test_path
 from devscope.szz.fix_detector import is_fix_message
 
@@ -87,7 +87,7 @@ def test_index_resizes_after_settings_change_without_rebuild(
     commit(repo, "initial")
     first = RepositoryIndexer(repo).build()
     second = RepositoryIndexer(repo, since="10 years ago").build()
-    assert not first.rebuilt
+    assert first.rebuilt
     assert not second.rebuilt
     assert second.indexed_commits == 0
 
@@ -114,7 +114,7 @@ def test_index_prunes_rolling_window_without_rebuild(tmp_path: Path, monkeypatch
     assert not second.rebuilt
     assert second.indexed_commits == 1
     assert second.total_commits == 40
-    assert second.bug_intro_rows == 0
+    assert second.bug_intro_rows == 1
     with sqlite3.connect(second.path) as database:
         assert database.execute(
             "SELECT COUNT(*) FROM file_changes WHERE commit_sha = ?", (outgoing,)
@@ -135,7 +135,7 @@ def test_history_rewrite_still_rebuilds(tmp_path: Path, monkeypatch: Any) -> Non
     git(repo, "add", ".")
     git(repo, "commit", "--amend", "-m", "rewritten")
     second = RepositoryIndexer(repo).build()
-    assert not first.rebuilt
+    assert first.rebuilt
     assert second.rebuilt
     assert second.indexed_commits == 1
 
@@ -201,6 +201,26 @@ def test_blame_batches_ranges_and_uses_ignore_revs_file(tmp_path: Path, monkeypa
     assert "-L8,8" in calls[0]
 
 
+def test_blame_retries_without_invalid_ignore_revs_file(tmp_path: Path, monkeypatch: Any) -> None:
+    (tmp_path / ".git-blame-ignore-revs").write_text("not-a-revision\n")
+    reader = GitReader.__new__(GitReader)
+    reader.root = tmp_path
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(_cwd: Path, *args: str, input_text: str | None = None) -> str:
+        assert input_text is None
+        calls.append(args)
+        if "--ignore-revs-file=.git-blame-ignore-revs" in args:
+            raise GitError("invalid ignore revision")
+        return "fallback"
+
+    monkeypatch.setattr(reader, "run", fake_run)
+    assert reader.blame("parent", "source.py", [(2, 3)]) == "fallback"
+    assert len(calls) == 2
+    assert "--ignore-revs-file=.git-blame-ignore-revs" in calls[0]
+    assert "--ignore-revs-file=.git-blame-ignore-revs" not in calls[1]
+
+
 def test_blame_ignore_revs_skips_formatter_commit(tmp_path: Path, monkeypatch: Any) -> None:
     repo = repository(tmp_path)
     monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
@@ -254,3 +274,72 @@ def test_renamed_and_fixed_file_keeps_precise_hunk(tmp_path: Path, monkeypatch: 
             "SELECT intro_sha, path, intro_path, lines FROM bug_intro"
         ).fetchone()
     assert row == (introduction, "new_name.py", "old_name.py", json.dumps([3]))
+
+
+def test_engine_version_change_forces_rebuild(tmp_path: Path, monkeypatch: Any) -> None:
+    repo = repository(tmp_path)
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
+    (repo / "main.py").write_text("VALUE = 1\n")
+    commit(repo, "initial")
+    first = RepositoryIndexer(repo).build()
+    with sqlite3.connect(first.path) as database:
+        assert database.execute(
+            "SELECT value FROM meta WHERE key = 'engine_version'"
+        ).fetchone() == (str(ENGINE_VERSION),)
+        database.execute(
+            "UPDATE meta SET value = ? WHERE key = 'engine_version'", (str(ENGINE_VERSION - 1),)
+        )
+        database.commit()
+    second = RepositoryIndexer(repo).build()
+    assert first.rebuilt
+    assert second.rebuilt
+    assert second.indexed_commits == 1
+
+
+def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: Any) -> None:
+    repo = repository(tmp_path)
+    source = repo / "main.py"
+    source.write_text("VALUE = 'wrong'\n")
+    intro = commit(repo, "introduce wrong value")
+    source.write_text("VALUE = 'right'\n")
+    fix = commit(repo, "fix wrong value bug")
+    (repo / "alpha.py").write_text("VALUE = 1\n")
+    (repo / "beta.py").write_text("VALUE = 1\n")
+    commit(repo, "add paired modules")
+    (repo / "alpha.py").write_text("VALUE = 2\n")
+    (repo / "beta.py").write_text("VALUE = 2\n")
+    commit(repo, "update paired modules")
+    (repo / "alpha.py").write_text("VALUE = 3\n")
+    commit(repo, "update alpha")
+
+    def snapshot(cache_name: str) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+        monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / cache_name))
+        result = RepositoryIndexer(repo, max_commits=5, max_workers=1).build()
+        with sqlite3.connect(result.path) as database:
+            bug_rows = database.execute(
+                "SELECT intro_sha, fix_sha, path, intro_path, lines, intro_ts, fix_ts "
+                "FROM bug_intro ORDER BY intro_sha, fix_sha, path, lines"
+            ).fetchall()
+            cochange_rows = database.execute(
+                "SELECT path, partner, support, confidence, last_sha "
+                "FROM cochange ORDER BY path, partner"
+            ).fetchall()
+        return bug_rows, cochange_rows
+
+    incremental_cache = "incremental-cache"
+    initial = snapshot(incremental_cache)
+    assert len(initial[0]) == 1
+
+    (repo / "beta.py").write_text("VALUE = 3\n")
+    commit(repo, "update beta")
+    incremental_after_intro_expires = snapshot(incremental_cache)
+    cold_after_intro_expires = snapshot("cold-cache-intro-expired")
+    assert incremental_after_intro_expires == cold_after_intro_expires
+    assert [row[:2] for row in incremental_after_intro_expires[0]] == [(intro, fix)]
+
+    (repo / "alpha.py").write_text("VALUE = 4\n")
+    commit(repo, "update alpha again")
+    incremental_after_fix_expires = snapshot(incremental_cache)
+    cold_after_fix_expires = snapshot("cold-cache-fix-expired")
+    assert incremental_after_fix_expires == cold_after_fix_expires
+    assert incremental_after_fix_expires[0] == []
