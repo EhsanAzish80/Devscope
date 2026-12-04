@@ -17,7 +17,8 @@ def _git(repo: Path, *args: str) -> bytes:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True).stdout
 
 
-def _snapshot(repo: Path, revision: str, destination: Path) -> AnalysisResult:
+def extract_snapshot(repo: Path, revision: str, destination: Path) -> None:
+    """Extract regular snapshot files without following repository symlinks."""
     archive = _git(repo, "archive", "--format=zip", revision)
     with zipfile.ZipFile(io.BytesIO(archive)) as files:
         for member in files.infolist():
@@ -28,6 +29,10 @@ def _snapshot(repo: Path, revision: str, destination: Path) -> AnalysisResult:
             if stat.S_ISLNK(member.external_attr >> 16):
                 continue
             files.extract(member, destination)
+
+
+def _snapshot(repo: Path, revision: str, destination: Path) -> AnalysisResult:
+    extract_snapshot(repo, revision, destination)
     return CodebaseAnalyzer(destination, detect_git=False, max_hotspots=sys.maxsize).analyze()
 
 

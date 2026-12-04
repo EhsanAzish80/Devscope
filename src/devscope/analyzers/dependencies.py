@@ -2,8 +2,14 @@
 
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Optional
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 from devscope.models import DependencyInfo
 
@@ -52,39 +58,27 @@ class DependencyDetector:
             return None
 
         try:
-            content = pyproject_path.read_text(encoding="utf-8")
-
-            # Simple TOML parsing for dependencies section
-            deps: list[str] = []
-            in_deps_section = False
-
-            for line in content.split("\n"):
-                line = line.strip()
-
-                if line.startswith("[project.dependencies]") or line.startswith(
-                    "[tool.poetry.dependencies]"
-                ):
-                    in_deps_section = True
-                    continue
-
-                if in_deps_section:
-                    if line.startswith("["):
-                        break
-                    if "=" in line or ":" in line:
-                        # Extract package name
-                        pkg = line.split("=")[0].split(":")[0].strip().strip('"').strip("'")
-                        if pkg and not pkg.startswith("#"):
-                            deps.append(pkg)
-
+            data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+            declared = data.get("project", {}).get("dependencies", [])
+            deps: set[str] = set()
+            if isinstance(declared, list):
+                for requirement in declared:
+                    match = re.match(r"[A-Za-z0-9_.-]+", str(requirement))
+                    if match:
+                        deps.add(match[0])
+            elif isinstance(declared, dict):
+                # Retain support for historical project.dependencies tables.
+                deps.update(declared)
+            poetry = data.get("tool", {}).get("poetry", {}).get("dependencies", {})
+            deps.update(name for name in poetry if name != "python")
             if deps:
                 return DependencyInfo(
                     ecosystem="Python",
                     manifest_file="pyproject.toml",
                     dependency_count=len(deps),
-                    dependencies=sorted(deps[:20]),  # Top 20
+                    dependencies=sorted(deps)[:20],
                 )
-
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError, ValueError, AttributeError, TypeError):
             pass
 
         return None

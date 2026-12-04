@@ -13,8 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # Merged, compare-capable CLI commit; no unreleased PyPI version required.
-      - run: python -m pip install 'git+https://github.com/EhsanAzish80/Devscope.git@d9849fddd644f98a67985115af74c74ff0a5230e'
+      # Pin the published comparison engine.
+      - run: python -m pip install 'devscope==0.2.0'
       - name: Compare committed snapshots
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
