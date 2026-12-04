@@ -1,11 +1,9 @@
 """Compare committed snapshots without checking out or executing repository code."""
 
 import io
-import stat
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -18,22 +16,50 @@ def _git(repo: Path, *args: str) -> bytes:
 
 
 def extract_snapshot(repo: Path, revision: str, destination: Path) -> None:
-    """Extract regular snapshot files without following repository symlinks."""
-    archive = _git(repo, "archive", "--format=zip", revision)
-    with zipfile.ZipFile(io.BytesIO(archive)) as files:
-        for member in files.infolist():
-            target = (destination / member.filename).resolve()
-            if destination.resolve() not in target.parents:
-                raise ValueError("Archive contains an unsafe path")
-            # Never follow repository symlinks outside the snapshot.
-            if stat.S_ISLNK(member.external_attr >> 16):
-                continue
-            files.extract(member, destination)
+    """Read committed regular blobs directly; archive attributes cannot hide files."""
+    entries = _git(repo, "ls-tree", "-r", "-z", "--full-tree", revision)
+    blobs: dict[bytes, list[Path]] = {}
+    for entry in entries.split(b"\0"):
+        if not entry:
+            continue
+        metadata, name = entry.split(b"\t", 1)
+        mode, kind, object_id = metadata.split()
+        if kind != b"blob" or mode not in (b"100644", b"100755"):
+            continue
+        relative = Path(name.decode("utf-8", errors="surrogateescape"))
+        target = (destination / relative).resolve()
+        if destination.resolve() not in target.parents or any(
+            part.lower() == ".git" for part in relative.parts
+        ):
+            raise ValueError("Snapshot contains an unsafe path")
+        blobs.setdefault(object_id, []).append(target)
+    if not blobs:
+        return
+    output = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input=b"".join(object_id + b"\n" for object_id in blobs),
+        check=True,
+        capture_output=True,
+    ).stdout
+    stream = io.BytesIO(output)
+    for object_id, paths in blobs.items():
+        header = stream.readline().split()
+        if len(header) != 3 or header[0] != object_id or header[1] != b"blob":
+            raise ValueError("Invalid Git blob response")
+        size = int(header[2])
+        content = stream.read(size)
+        if len(content) != size or stream.read(1) != b"\n":
+            raise ValueError("Truncated Git blob response")
+        for target in paths:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
 
 
 def _snapshot(repo: Path, revision: str, destination: Path) -> AnalysisResult:
     extract_snapshot(repo, revision, destination)
-    return CodebaseAnalyzer(destination, detect_git=False, max_hotspots=sys.maxsize).analyze()
+    analyzer = CodebaseAnalyzer(destination, detect_git=False, max_hotspots=sys.maxsize)
+    analyzer.gitignore_matcher = None
+    return analyzer.analyze()
 
 
 def compare_results(base: AnalysisResult, head: AnalysisResult) -> dict[str, Any]:
@@ -138,7 +164,7 @@ def comparison_markdown(result: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "Advisory heuristics, not defect predictions or code coverage. Committed snapshots only; git activity, symlinks, submodules and export-ignored files are excluded.",
+            "Advisory heuristics, not defect predictions or code coverage. Committed snapshots only; git activity, symlinks and submodules are excluded.",
         ]
     )
     return "\n".join(lines)

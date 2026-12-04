@@ -17,10 +17,14 @@ from devscope.config import ReviewConfig, load_config
 from devscope.coverage import read_coverage
 
 
-def source_files(root: Path, config: ReviewConfig) -> dict[str, int]:
+def source_files(
+    root: Path, config: ReviewConfig, respect_gitignore: bool = True
+) -> dict[str, int]:
     from devscope.analyzers.tests import TestDetector
 
     analyzer = CodebaseAnalyzer(root, detect_git=False, enable_intelligence=False, config=config)
+    if not respect_gitignore:
+        analyzer.gitignore_matcher = None
     detector = TestDetector(root)
     result = {}
     candidates: list[Path] = []
@@ -200,7 +204,10 @@ def review_repository(
         for package in config.packages:
             if not (after / package).is_dir() and not (before / package).is_dir():
                 raise ValueError(f"Configured package is absent from both revisions: {package}")
-        before_files, head_files = source_files(before, config), source_files(after, config)
+        before_files, head_files = (
+            source_files(before, config, respect_gitignore=False),
+            source_files(after, config, respect_gitignore=False),
+        )
         old = {item["id"] for item in static_findings(before_files, config)}
         accepted_file = (
             baseline_path if baseline_path is not None else policy / ".devscope-baseline.json"
@@ -355,6 +362,6 @@ def review_repository(
                 "Test-file proximity is not measured coverage.",
                 "Policy and default baseline come from the target commit; renames are treated as remove/add.",
                 "History excludes merge commits; co-change evidence ignores commits touching more than 30 files.",
-                "Snapshots omit symlinks, submodules and export-ignored files.",
+                "Snapshots omit symlinks and submodules; tracked files remain visible despite ignore/archive attributes.",
             ],
         }

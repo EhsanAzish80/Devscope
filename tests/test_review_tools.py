@@ -302,3 +302,20 @@ def test_markdown_filename_cannot_break_source_link(repository: Path) -> None:
             "https://github.com/owner/repo", git(root, "rev-parse", "HEAD"), "name](https:evil).py"
         )
     ]
+
+
+def test_pr_ignore_attributes_cannot_hide_new_warnings(repository: Path) -> None:
+    root = repository
+    base = git(root, "rev-parse", "HEAD")
+    (root / "hidden_from_archive.py").write_text("pass\n" * 501)
+    (root / "ignored_but_tracked.py").write_text("pass\n" * 501)
+    (root / ".gitattributes").write_text("hidden_from_archive.py export-ignore\n")
+    (root / ".gitignore").write_text("ignored_but_tracked.py\n")
+    git(root, "add", "-f", "ignored_but_tracked.py")
+    commit(root, "attempt to hide committed findings")
+    report = review_repository(root, base)
+    assert report["new_warnings"] == 2
+    assert {item["path"] for item in report["findings"]} == {
+        "hidden_from_archive.py",
+        "ignored_but_tracked.py",
+    }

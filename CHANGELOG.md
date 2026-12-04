@@ -10,6 +10,7 @@
 - Repository onboarding maps with declared commands displayed without execution.
 - Searchable offline HTML exports and structured JSON.
 - Corrected nonexistent setup-uv versions in health/benchmark workflows.
+- Read tracked snapshots directly so PR ignore/archive attributes cannot hide review findings.
 
 ## 0.2.0 — 2026-12-04
 

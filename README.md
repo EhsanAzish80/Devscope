@@ -108,8 +108,9 @@ use `--head <ref>` to override). An advancing target branch does not appear as
 PR changes. Dirty and untracked files are excluded; commit changes before comparing.
 Positive deltas mean larger counts, not improvements. Review areas are file-size
 heuristics, and their disappearance does not establish that a defect was fixed.
-Git activity is excluded from both snapshots; symlinks, submodules, and files
-excluded by Git archive attributes are omitted. Full history and both refs must
+Git activity is excluded from both snapshots; symlinks and submodules are omitted.
+Published 0.2.0 also omits archive export-ignored files. The 0.3.0 source reads
+tracked regular files directly, including files marked export-ignore. Full history and both refs must
 be available. The command is advisory and does not impose regression gates.
 
 Save this as `.github/workflows/devscope.yml`, or copy the complete
@@ -199,6 +200,8 @@ All fields are optional. An empty `packages` list selects the whole repository.
 Exclusions use gitignore-style patterns. `scan`, `ci`, `summary`, baseline creation
 and onboarding respect the working-tree configuration. Reviews use the target
 commit's configuration for **both** snapshots; a PR cannot weaken its own gate.
+Reviews include tracked code even if a PR changes `.gitignore` or marks files
+`export-ignore`; use target-branch `exclude` settings for intentional exclusions.
 You can explicitly override it locally with `--config path.json`.
 
 Use `devscope review . --base origin/main --package packages/api` to select one
