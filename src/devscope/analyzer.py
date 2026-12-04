@@ -99,7 +99,13 @@ class CodebaseAnalyzer:
         ".vs",
     }
 
-    def __init__(self, root_path: Path, detect_git: bool = True, enable_intelligence: bool = True, cache_manager: Optional[CacheManager] = None):
+    def __init__(
+        self,
+        root_path: Path,
+        detect_git: bool = True,
+        enable_intelligence: bool = True,
+        cache_manager: Optional[CacheManager] = None,
+    ):
         """Initialize the analyzer.
 
         Args:
@@ -309,18 +315,24 @@ class CodebaseAnalyzer:
         Returns:
             Enhanced AnalysisResult with intelligence data
         """
+        # Health signals describe code, not documentation or generated metadata.
+        test_detector = TestDetector(self.root_path)
+        code_files = [path for path in all_files if test_detector._is_source_file(path)]
+        code_line_counts = {
+            path: file_line_counts[path] for path in code_files if path in file_line_counts
+        }
+
         # Complexity analysis
         complexity_analyzer = ComplexityAnalyzer(self.root_path)
-        complexity = complexity_analyzer.analyze(all_files)
+        complexity = complexity_analyzer.analyze(code_files)
 
         # Test detection
-        test_detector = TestDetector(self.root_path)
-        test_metrics = test_detector.detect(all_files)
-        test_files = test_detector.get_test_files(all_files)
+        test_metrics = test_detector.detect(code_files)
+        test_files = test_detector.get_test_files(code_files)
 
         # Hotspot detection
         hotspot_detector = HotspotDetector(self.root_path)
-        hotspots = hotspot_detector.detect(file_line_counts, test_files)
+        hotspots = hotspot_detector.detect(code_line_counts, test_files)
 
         # Dependency detection
         dependency_detector = DependencyDetector(self.root_path)
@@ -337,8 +349,8 @@ class CodebaseAnalyzer:
             test_metrics=test_metrics,
             git_metrics=git_metrics,
             hotspots=hotspots,
-            total_files=base_result.total_files,
-            total_lines=base_result.total_lines,
+            total_files=len(code_files),
+            total_lines=sum(code_line_counts.values()),
         )
 
         # Update result with intelligence data

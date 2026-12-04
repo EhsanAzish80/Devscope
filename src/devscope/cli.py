@@ -11,6 +11,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from devscope import __version__
 from devscope.analyzer import CodebaseAnalyzer
 from devscope.cache import CacheManager
 from devscope.formatters import (
@@ -33,9 +34,9 @@ console = Console()
 
 def print_banner() -> None:
     """Display the startup banner."""
-    banner = """
+    banner = f"""
 [bold cyan]╔═══════════════════════════════════════╗[/bold cyan]
-[bold cyan]║[/bold cyan]     [bold white]devscope[/bold white] [dim]v0.1.0[/dim]              [bold cyan]║[/bold cyan]
+[bold cyan]║[/bold cyan]     [bold white]devscope[/bold white] [dim]v{__version__}[/dim]              [bold cyan]║[/bold cyan]
 [bold cyan]║[/bold cyan]  [dim]Code Intelligence at a glance[/dim]   [bold cyan]║[/bold cyan]
 [bold cyan]╚═══════════════════════════════════════╝[/bold cyan]
     """
@@ -99,6 +100,7 @@ def create_health_panel(result: AnalysisResult) -> Panel:
         bar = "█" * bar_length
         content += f"\\n  {component}: {score:.1f}/100 [{bar:20}]"
 
+    content += "\n\n[dim]Heuristic signals, not measured code coverage or complexity.[/dim]"
     return Panel(content, title="💊 Code Health", border_style="green")
 
 
@@ -194,7 +196,8 @@ def create_tests_panel(result: AnalysisResult) -> Panel:
 [bold]Source Files:[/bold] {tests.source_file_count}
 [bold]Test Ratio:[/bold] [{ratio_color}]{ratio_pct:.1f}%[/{ratio_color}] [dim]{inverse_ratio}[/dim]"""
 
-    return Panel(content, title="🧪 Test Coverage", border_style="cyan")
+    content += "\n[dim]File ratio, not executed-line coverage.[/dim]"
+    return Panel(content, title="🧪 Test Files", border_style="cyan")
 
 
 def create_git_panel(result: AnalysisResult) -> Panel:
@@ -305,7 +308,9 @@ def print_ci_summary(result: AnalysisResult, ci_result: CIResult) -> None:
 
     # Repository info
     console.print(f"[dim]Repository:[/dim] {result.repo_name or 'Unknown'}")
-    console.print(f"[dim]Files:[/dim] {result.total_files:,}  [dim]Lines:[/dim] {result.total_lines:,}\n")
+    console.print(
+        f"[dim]Files:[/dim] {result.total_files:,}  [dim]Lines:[/dim] {result.total_lines:,}\n"
+    )
 
     # Health metrics
     if result.health_score:
@@ -349,7 +354,7 @@ def print_ci_summary(result: AnalysisResult, ci_result: CIResult) -> None:
 
 
 @click.group()
-@click.version_option(version="0.1.0", prog_name="devscope")
+@click.version_option(version=__version__, prog_name="devscope")
 def cli() -> None:
     """devscope - Code intelligence at a glance."""
     pass
@@ -362,7 +367,14 @@ def cli() -> None:
 @click.option("--json", "output_json", is_flag=True, help="Output results as JSON")
 @click.option("--no-cache", is_flag=True, help="Disable caching for this scan")
 @click.option("--clear-cache", is_flag=True, help="Clear cache before scanning")
-def scan(path: Optional[str], no_git: bool, basic: bool, output_json: bool, no_cache: bool, clear_cache: bool) -> None:
+def scan(
+    path: Optional[str],
+    no_git: bool,
+    basic: bool,
+    output_json: bool,
+    no_cache: bool,
+    clear_cache: bool,
+) -> None:
     """Scan a codebase and generate an analysis report.
 
     PATH: Directory to analyze (defaults to current directory)
@@ -391,7 +403,12 @@ def scan(path: Optional[str], no_git: bool, basic: bool, output_json: bool, no_c
                     console.print("[dim]Cache cleared[/dim]\n")
 
         # Initialize analyzer
-        analyzer = CodebaseAnalyzer(scan_path, detect_git=not no_git, enable_intelligence=not basic, cache_manager=cache_manager)
+        analyzer = CodebaseAnalyzer(
+            scan_path,
+            detect_git=not no_git,
+            enable_intelligence=not basic,
+            cache_manager=cache_manager,
+        )
 
         # Run analysis with progress indicator (skip for JSON mode)
         if not output_json:
@@ -446,7 +463,9 @@ def scan(path: Optional[str], no_git: bool, basic: bool, output_json: bool, no_c
                 hit_rate = result.cache_stats["hit_rate"]
                 time_saved = result.cache_stats["time_saved_estimate"]
                 if hit_rate > 0:
-                    msg += f" [dim](cache: {hit_rate:.0f}% hit rate, ~{time_saved:.2f}s saved)[/dim]"
+                    msg += (
+                        f" [dim](cache: {hit_rate:.0f}% hit rate, ~{time_saved:.2f}s saved)[/dim]"
+                    )
             console.print(msg)
 
     except Exception as e:
@@ -525,7 +544,9 @@ def ci(
                 cache_manager.clear()
 
         # Initialize analyzer with full intelligence
-        analyzer = CodebaseAnalyzer(scan_path, detect_git=not no_git, enable_intelligence=True, cache_manager=cache_manager)
+        analyzer = CodebaseAnalyzer(
+            scan_path, detect_git=not no_git, enable_intelligence=True, cache_manager=cache_manager
+        )
 
         # Run analysis (no progress indicators)
         result = analyzer.analyze()
@@ -571,7 +592,9 @@ def ci(
 @cli.command()
 @click.argument("path", type=click.Path(exists=True), required=False)
 @click.option("--no-git", is_flag=True, help="Skip git repository detection")
-@click.option("--markdown", "output_markdown", is_flag=True, default=True, help="Output as markdown (default)")
+@click.option(
+    "--markdown", "output_markdown", is_flag=True, default=True, help="Output as markdown (default)"
+)
 @click.option("--badges", is_flag=True, help="Include shields.io badges in markdown")
 @click.option("--compact", is_flag=True, help="Single-line condensed summary")
 @click.option("--json", "output_json", is_flag=True, help="Machine-readable JSON summary")
@@ -637,12 +660,21 @@ def summary(
 
 @cli.command()
 @click.argument("readme_path", type=click.Path(exists=True), required=False)
-@click.option("--repo", "repo_path", type=click.Path(exists=True), help="Repository path to analyze (default: same as README)")
+@click.option(
+    "--repo",
+    "repo_path",
+    type=click.Path(exists=True),
+    help="Repository path to analyze (default: same as README)",
+)
 @click.option("--no-git", is_flag=True, help="Skip git repository detection")
 @click.option("--no-cache", is_flag=True, help="Disable caching for this scan")
 @click.option("--check", is_flag=True, help="Check if injection is needed without writing")
-@click.option("--start-marker", default="<!-- DEVSCOPE_START -->", help="Start marker for injection block")
-@click.option("--end-marker", default="<!-- DEVSCOPE_END -->", help="End marker for injection block")
+@click.option(
+    "--start-marker", default="<!-- DEVSCOPE_START -->", help="Start marker for injection block"
+)
+@click.option(
+    "--end-marker", default="<!-- DEVSCOPE_END -->", help="End marker for injection block"
+)
 def inject(
     readme_path: Optional[str],
     repo_path: Optional[str],
@@ -710,7 +742,7 @@ def inject(
             console.print(f"[red]Error:[/red] Invalid marker positions in {readme_file.name}")
             sys.exit(1)
 
-        before_marker = original_content[:start_idx + len(start_marker)]
+        before_marker = original_content[: start_idx + len(start_marker)]
         after_marker = original_content[end_idx:]
 
         # Set up cache manager
@@ -721,10 +753,7 @@ def inject(
 
         # Run analysis
         analyzer = CodebaseAnalyzer(
-            scan_path,
-            detect_git=not no_git,
-            enable_intelligence=True,
-            cache_manager=cache_manager
+            scan_path, detect_git=not no_git, enable_intelligence=True, cache_manager=cache_manager
         )
 
         if not check:
@@ -744,8 +773,8 @@ def inject(
         health_block = generate_health_block(result)
 
         # Build new content
-        if not health_block.endswith('\n'):
-            health_block += '\n'
+        if not health_block.endswith("\n"):
+            health_block += "\n"
 
         new_content = f"{before_marker}\n{health_block}{after_marker}"
 
@@ -769,12 +798,15 @@ def inject(
             f.write(new_content)
 
         console.print(f"[green]✓[/green] Updated {readme_file.name}")
-        console.print(f"[dim]  Grade: {result.health_score.maintainability_grade if result.health_score else 'N/A'}[/dim]")
+        console.print(
+            f"[dim]  Grade: {result.health_score.maintainability_grade if result.health_score else 'N/A'}[/dim]"
+        )
         console.print(f"[dim]  Scan time: {result.scan_time:.2f}s[/dim]")
 
     except Exception as e:
         console.print(f"\n[red]Error:[/red] {str(e)}", style="bold")
         import traceback
+
         if "--debug" in sys.argv:
             traceback.print_exc()
         sys.exit(1)

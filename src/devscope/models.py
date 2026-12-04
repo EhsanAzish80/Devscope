@@ -49,7 +49,11 @@ class OnboardingDifficulty(Enum):
         """Compare onboarding difficulty (EASY is best, HARD is worst)."""
         if not isinstance(other, OnboardingDifficulty):
             return NotImplemented
-        order = {OnboardingDifficulty.EASY: 0, OnboardingDifficulty.MODERATE: 1, OnboardingDifficulty.HARD: 2}
+        order = {
+            OnboardingDifficulty.EASY: 0,
+            OnboardingDifficulty.MODERATE: 1,
+            OnboardingDifficulty.HARD: 2,
+        }
         return order[self] < order[other]
 
     def __le__(self, other: "OnboardingDifficulty") -> bool:
@@ -60,7 +64,11 @@ class OnboardingDifficulty(Enum):
         """Compare onboarding difficulty (greater than)."""
         if not isinstance(other, OnboardingDifficulty):
             return NotImplemented
-        order = {OnboardingDifficulty.EASY: 0, OnboardingDifficulty.MODERATE: 1, OnboardingDifficulty.HARD: 2}
+        order = {
+            OnboardingDifficulty.EASY: 0,
+            OnboardingDifficulty.MODERATE: 1,
+            OnboardingDifficulty.HARD: 2,
+        }
         return order[self] > order[other]
 
     def __ge__(self, other: "OnboardingDifficulty") -> bool:
@@ -112,7 +120,7 @@ class Grade(Enum):
 
 @dataclass
 class ComplexityMetrics:
-    """Code complexity metrics."""
+    """File size and directory depth signals, not parsed code complexity."""
 
     avg_file_size: float
     max_directory_depth: int
@@ -144,7 +152,7 @@ class DependencyInfo:
 
 @dataclass
 class TestMetrics:
-    """Test coverage metrics."""
+    """Test-file counts and ratio; this does not measure code coverage."""
 
     has_tests: bool
     test_file_count: int

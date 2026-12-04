@@ -16,7 +16,7 @@ class ScoringEngine:
 
     Scoring is deterministic and based on observable metrics:
     - Complexity signals
-    - Test coverage
+    - Test-file ratio (not executed-code coverage)
     - Git activity
     - Risk hotspots
     - Code organization
@@ -42,7 +42,7 @@ class ScoringEngine:
 
         Args:
             complexity: Complexity metrics
-            test_metrics: Test coverage metrics
+            test_metrics: Test-file counts and ratio
             git_metrics: Git repository metrics
             hotspots: Detected risk hotspots
             total_files: Total number of files
@@ -129,7 +129,7 @@ class ScoringEngine:
         return max(0, min(100, score))
 
     def _score_tests(self, test_metrics: TestMetrics) -> float:
-        """Score test coverage.
+        """Score test-file presence and ratio.
 
         Args:
             test_metrics: Test metrics

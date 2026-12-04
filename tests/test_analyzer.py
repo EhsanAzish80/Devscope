@@ -88,6 +88,19 @@ class TestCodebaseAnalyzer:
             assert len(result.largest_dirs) > 0
             assert result.total_files == 3
 
+    def test_documentation_is_not_a_code_hotspot(self) -> None:
+        """A long README should not be recommended as a risky code file."""
+        with TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "README.md").write_text("documentation\n" * 600)
+            (root / "main.py").write_text("value = 1\n")
+
+            result = CodebaseAnalyzer(root, detect_git=False).analyze()
+
+            assert all(item.file_path != "README.md" for item in result.hotspots)
+            assert result.test_metrics is not None
+            assert result.test_metrics.source_file_count == 1
+
 
 class TestAnalysisResult:
     """Test the AnalysisResult model."""

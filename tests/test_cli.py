@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 
 from click.testing import CliRunner
 
+from devscope import __version__
 from devscope.cli import cli
 
 
@@ -63,4 +64,4 @@ class TestCLI:
         runner = CliRunner()
         result = runner.invoke(cli, ["--version"])
         assert result.exit_code == 0
-        assert "0.1.0" in result.output
+        assert __version__ in result.output

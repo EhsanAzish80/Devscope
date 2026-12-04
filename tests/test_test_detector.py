@@ -99,6 +99,22 @@ class TestTestDetector:
             # Ratio should be 2/4 = 0.5
             assert abs(result.test_ratio - 0.5) < 0.01
 
+    def test_documentation_does_not_count_as_a_test(self) -> None:
+        """A README under tests/ must not inflate the test-file ratio."""
+        with TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "main.py").write_text("value = 1\n")
+            test_dir = root / "tests"
+            test_dir.mkdir()
+            (test_dir / "README.md").write_text("test instructions\n")
+            (test_dir / "test_main.py").write_text("def test_value(): pass\n")
+
+            metrics = TestDetector(root).detect(list(root.rglob("*")))
+
+            assert metrics.test_file_count == 1
+            assert metrics.source_file_count == 1
+            assert metrics.test_ratio == 1.0
+
     def test_get_test_files(self) -> None:
         """Test getting the set of test files."""
         with TemporaryDirectory() as tmpdir:
