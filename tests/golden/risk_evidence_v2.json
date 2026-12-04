@@ -1,0 +1,20 @@
+[
+  {
+    "calibration": "global",
+    "context": {"ai_authored_lines": 2, "owners": ["Alice Example"]},
+    "evidence": [
+      {"kind": "missing_cochange", "refs": ["billing/models.py"], "text": "billing/models.py changed with this file in 4 commits; not in this diff", "weight": 1.1375},
+      {"kind": "defect_history", "refs": ["ee44629"], "text": "1 bug fixes traced to this file in 12 months", "weight": 1.1},
+      {"kind": "recent_fixes", "refs": ["ee44629"], "text": "1 bug fixes landed in the last 90 days", "weight": 0.1667}
+    ],
+    "mitigating": [
+      {"kind": "change_size", "refs": ["billing/service.py"], "text": "PR changes +2/−1 lines in this file", "weight": -0.3341},
+      {"kind": "churn", "text": "~10 lines changed here in the last 90 days (recent changes weighted higher)", "weight": -0.1264},
+      {"kind": "ownership", "text": "1 authors changed this file in 12 months", "weight": -0.1},
+      {"kind": "first_touch", "text": "Author has 5 prior commits to this file", "weight": -0.1}
+    ],
+    "path": "billing/service.py",
+    "rank": 1,
+    "risk": 0.85
+  }
+]

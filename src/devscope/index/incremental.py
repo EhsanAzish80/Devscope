@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from devscope.graph.imports import graph_available, import_edges
 from devscope.index.git_reader import CommitInfo, FileChange, GitReader
 from devscope.index.store import IndexStore, cache_path
 from devscope.szz.blame import added_lines, parse_blame, removed_ranges
@@ -16,7 +17,7 @@ from devscope.szz.fix_detector import is_fix_message
 
 DEFAULT_SINCE = "3 years ago"
 DEFAULT_MAX_COMMITS = 5_000
-ENGINE_VERSION = 2
+ENGINE_VERSION = 5
 MAX_FIX_FILES = 50
 MAX_FIX_LINES = 5_000
 
@@ -96,26 +97,34 @@ class RepositoryIndexer:
         since: Optional[str] = None,
         max_commits: int = DEFAULT_MAX_COMMITS,
         max_workers: Optional[int] = None,
+        ref: str = "HEAD",
     ) -> None:
         self.git = GitReader(path)
         self.since = since or DEFAULT_SINCE
         self.max_commits = max_commits
         self.max_workers = max_workers or min(8, os.cpu_count() or 1)
+        self.ref = ref
         self.path = cache_path(self.git.common_dir)
         self._commit_infos: dict[str, CommitInfo] = {}
         self._changes: dict[str, list[FileChange]] = {}
+        self._landed_at: dict[str, int] = {}
         self._szz_jobs: list[_SzzJob] = []
 
     def build(self, *, rebuild: bool = False) -> IndexResult:
-        head = self.git.head()
-        revisions = self.git.revisions(since=self.since, max_count=self.max_commits)
+        head = self.git.head(self.ref)
+        revisions = self.git.revisions(since=self.since, max_count=self.max_commits, ref=self.ref)
         settings = json.dumps(
             {"since": self.since, "max_commits": self.max_commits}, sort_keys=True
         )
         with IndexStore(self.path) as store:
             previous_head = store.get_meta("head")
             stored_engine_version = store.get_meta("engine_version")
-            needs_rebuild = rebuild or stored_engine_version != str(ENGINE_VERSION)
+            graph_state = "1" if graph_available() else "0"
+            needs_rebuild = (
+                rebuild
+                or stored_engine_version != str(ENGINE_VERSION)
+                or store.get_meta("graph_enabled") != graph_state
+            )
             if previous_head and not self.git.is_ancestor(previous_head, head):
                 needs_rebuild = True
             existing = {str(row[0]) for row in store.rows("SELECT sha FROM commits")}
@@ -131,14 +140,17 @@ class RepositoryIndexer:
                 pending = [revision for revision in revisions if revision not in existing]
                 self._commit_infos = self.git.commit_infos(pending)
                 self._changes = self.git.changes_many(pending)
+                self._landed_at = self.git.landed_at_pending(pending, self._commit_infos, self.ref)
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)
+                self._index_imports(store, pending)
                 self._flush_szz(store)
                 self._rebuild_cochange(store)
                 store.set_meta("head", head)
                 store.set_meta("settings", settings)
                 store.set_meta("engine_version", str(ENGINE_VERSION))
+                store.set_meta("graph_enabled", graph_state)
                 store.connection.commit()
             except Exception:
                 store.connection.rollback()
@@ -155,13 +167,14 @@ class RepositoryIndexer:
         fix = is_fix_message(info.message)
         store.connection.execute(
             "INSERT INTO commits "
-            "(sha, authored_at, committed_at, author_name, author_email, message, is_fix, "
-            "is_merge, files_changed, additions, deletions, parents) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "(sha, authored_at, committed_at, landed_at, author_name, author_email, message, "
+            "is_fix, is_merge, files_changed, additions, deletions, parents) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 sha,
                 info.authored_at,
                 info.committed_at,
+                self._landed_at[sha],
                 info.author_name,
                 info.author_email,
                 info.message,
@@ -243,6 +256,26 @@ class RepositoryIndexer:
             ),
         )
 
+    def _index_imports(self, store: IndexStore, pending: list[str]) -> None:
+        """Store optional syntax-tree imports for the source snapshot of each commit."""
+        if not pending or not graph_available():
+            return
+        known_paths = {
+            str(row[0])
+            for row in store.rows("SELECT DISTINCT path FROM file_changes WHERE is_source = 1")
+        }
+        for sha in pending:
+            landed_at = self._landed_at[sha]
+            for change in self._changes.get(sha, []):
+                if not is_source_path(change.path):
+                    continue
+                source = "\n".join(self.git.text(sha, change.path))
+                edges = import_edges(change.path, source, known_paths)
+                store.connection.executemany(
+                    "INSERT OR IGNORE INTO imports VALUES (?, ?, ?, ?)",
+                    ((change.path, target, sha, landed_at) for target in edges),
+                )
+
     @staticmethod
     def _rebuild_cochange(store: IndexStore) -> None:
         store.connection.execute("DELETE FROM cochange")
@@ -255,7 +288,7 @@ class RepositoryIndexer:
         pairs: dict[tuple[str, str], tuple[int, str]] = {}
         commits = store.rows(
             "SELECT f.commit_sha FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-            "GROUP BY f.commit_sha HAVING COUNT(*) <= 30 ORDER BY c.committed_at, f.commit_sha"
+            "GROUP BY f.commit_sha HAVING COUNT(*) <= 30 ORDER BY c.landed_at, f.commit_sha"
         )
         for commit in commits:
             paths = [

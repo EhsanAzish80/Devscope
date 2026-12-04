@@ -8,11 +8,13 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 from click.testing import CliRunner
 
 from devscope.cli import cli
 from devscope.index.git_reader import GitError, GitReader
 from devscope.index.incremental import ENGINE_VERSION, RepositoryIndexer
+from devscope.risk.features import cochange_partners, defect_density
 from devscope.szz.filters import is_ignored_line, is_test_path
 from devscope.szz.fix_detector import is_fix_message
 
@@ -255,6 +257,9 @@ def test_mass_change_intro_commit_is_excluded(tmp_path: Path, monkeypatch: Any) 
 
     result = RepositoryIndexer(repo, max_workers=1).build()
     assert result.bug_intro_rows == 0
+    as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD")) + 1
+    with sqlite3.connect(result.path) as database:
+        assert defect_density(database, "module_0.py", as_of=as_of) == 0.0
 
 
 def test_renamed_and_fixed_file_keeps_precise_hunk(tmp_path: Path, monkeypatch: Any) -> None:
@@ -312,9 +317,12 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
     (repo / "alpha.py").write_text("VALUE = 3\n")
     commit(repo, "update alpha")
 
-    def snapshot(cache_name: str) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    def snapshot(
+        cache_name: str,
+    ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
         monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / cache_name))
         result = RepositoryIndexer(repo, max_commits=5, max_workers=1).build()
+        as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD"))
         with sqlite3.connect(result.path) as database:
             bug_rows = database.execute(
                 "SELECT intro_sha, fix_sha, path, intro_path, lines, intro_ts, fix_ts "
@@ -324,7 +332,11 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
                 "SELECT path, partner, support, confidence, last_sha "
                 "FROM cochange ORDER BY path, partner"
             ).fetchall()
-        return bug_rows, cochange_rows
+            risk_cochange_rows = [
+                (item.partner, item.support, item.confidence, item.last_sha)
+                for item in cochange_partners(database, "alpha.py", as_of=as_of)
+            ]
+        return bug_rows, cochange_rows, risk_cochange_rows
 
     incremental_cache = "incremental-cache"
     initial = snapshot(incremental_cache)
@@ -343,3 +355,95 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
     cold_after_fix_expires = snapshot("cold-cache-fix-expired")
     assert incremental_after_fix_expires == cold_after_fix_expires
     assert incremental_after_fix_expires[0] == []
+
+
+def test_single_commit_incremental_git_calls_do_not_scale_with_existing_merges(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    call_counts: list[int] = []
+    for merge_count in (1, 6):
+        case = tmp_path / f"case-{merge_count}"
+        case.mkdir()
+        repo = repository(case)
+        main_branch = git(repo, "branch", "--show-current")
+        (repo / "base.py").write_text("BASE = 1\n")
+        commit(repo, "base")
+        for number in range(merge_count):
+            branch = f"feature-{number}"
+            git(repo, "switch", "-c", branch)
+            (repo / f"feature_{number}.py").write_text(f"VALUE = {number}\n")
+            commit(repo, f"feature {number}")
+            git(repo, "switch", main_branch)
+            git(repo, "merge", "--no-ff", branch, "-m", f"merge feature {number}")
+
+        cache = tmp_path / f"cache-{merge_count}"
+        monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(cache))
+        RepositoryIndexer(repo, since="10 years ago", max_workers=1).build()
+        (repo / "latest.py").write_text("LATEST = 1\n")
+        commit(repo, "one new mainline commit")
+
+        indexer = RepositoryIndexer(repo, since="10 years ago", max_workers=1)
+        original_run = indexer.git.run
+        calls: list[tuple[str, ...]] = []
+
+        def counted_run(
+            cwd: Path,
+            *args: str,
+            input_text: str | None = None,
+            _calls: list[tuple[str, ...]] = calls,
+            _original: Any = original_run,
+        ) -> str:
+            _calls.append(args)
+            return _original(cwd, *args, input_text=input_text)
+
+        monkeypatch.setattr(indexer.git, "run", counted_run)
+        result = indexer.build()
+        assert result.indexed_commits == 1
+        assert not result.rebuilt
+        assert not [
+            args
+            for args in calls
+            if len(args) > 1 and args[0] == "rev-list" and args[1].startswith("^")
+        ]
+        call_counts.append(len(calls))
+
+    assert call_counts == [6, 6]
+
+
+def test_target_ref_does_not_rebuild_when_switching_feature_branches(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    repo = repository(tmp_path)
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
+    (repo / "base.py").write_text("BASE = 1\n")
+    commit(repo, "base")
+    base_branch = git(repo, "branch", "--show-current")
+
+    git(repo, "switch", "-c", "feature-one")
+    (repo / "one.py").write_text("ONE = 1\n")
+    commit(repo, "feature one")
+    first = RepositoryIndexer(repo, ref=base_branch, max_workers=1).build()
+
+    git(repo, "switch", base_branch)
+    git(repo, "switch", "-c", "feature-two")
+    (repo / "two.py").write_text("TWO = 2\n")
+    commit(repo, "feature two")
+    second = RepositoryIndexer(repo, ref=base_branch, max_workers=1).build()
+
+    assert first.total_commits == second.total_commits == 1
+    assert second.indexed_commits == 0
+    assert not second.rebuilt
+
+
+def test_promisor_remote_failure_suggests_full_clone(tmp_path: Path, monkeypatch: Any) -> None:
+    class FailedCommand:
+        returncode = 128
+        stdout = ""
+        stderr = "fatal: could not fetch object from promisor remote"
+
+    def failed_run(*_args: object, **_kwargs: object) -> FailedCommand:
+        return FailedCommand()
+
+    monkeypatch.setattr(subprocess, "run", failed_run)
+    with pytest.raises(GitError, match=r"full clone.*git fetch --refetch"):
+        GitReader.run(tmp_path, "show", "HEAD:file.py")

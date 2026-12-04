@@ -69,6 +69,26 @@ def test_existing_findings_do_not_fail_gate_and_baselines_are_stable(repository:
     assert output.exit_code == 0, output.output
 
 
+def test_review_features_exclude_the_prs_own_commits(
+    repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = repository
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(root.parent / "review-cache"))
+    base = git(root, "rev-parse", "HEAD")
+    git(root, "config", "user.name", "Feature Author")
+    git(root, "config", "user.email", "feature@example.com")
+    (root / "app.py").write_text("pass\n" * 4)
+    commit(root, "first PR commit")
+    (root / "app.py").write_text("pass\n" * 5)
+    commit(root, "second PR commit")
+
+    report = review_repository(root, base)
+    evidence = report["risk_files"][0]["evidence"]
+    first_touch = next(item for item in evidence if item["kind"] == "first_touch")
+    assert first_touch["text"] == "Author's first change to this file"
+    assert report["risk_files"][0]["context"]["owners"] == ["Test"]
+
+
 def test_history_and_cochanges_preserve_unusual_paths(repository: Path) -> None:
     root = repository
     name = "space \nünicode.py"
@@ -263,13 +283,15 @@ def test_cobertura_sources_resolve_to_repository_paths(tmp_path: Path) -> None:
         read_coverage(report, "/different/repo")
 
 
-def test_package_paths_normalize_and_history_hotspots_are_present(repository: Path) -> None:
+def test_package_paths_normalize_and_legacy_hotspots_are_removed(repository: Path) -> None:
     assert read_config({"packages": ["./packages/api/"]}).packages == ["packages/api"]
     report = review_repository(repository, "HEAD")
-    assert report["history_hotspots"][0]["path"] == "app.py"
-    assert report["history_hotspots"][0]["recent_commits"] == 1
-    assert "History-aware hotspots" in report_markdown(report)
-    assert "History-aware hotspots" in report_html(report)
+    assert report["schema_version"] == 2
+    assert "history_hotspots" not in report
+    assert "History-aware hotspots" not in report_markdown(report)
+    assert "History-aware hotspots" not in report_html(report)
+    assert "uncalibrated weights" in report_markdown(report)
+    assert "uncalibrated weights" in report_html(report)
 
 
 def test_scans_detect_modern_python_dependencies_and_package_manifests(tmp_path: Path) -> None:

@@ -9,7 +9,7 @@ from typing import Optional
 
 from platformdirs import user_cache_path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 
 
 def cache_path(common_git_dir: Path) -> Path:
@@ -48,7 +48,8 @@ class IndexStore:
                 """
                 CREATE TABLE commits (
                     sha TEXT PRIMARY KEY, authored_at INTEGER NOT NULL,
-                    committed_at INTEGER NOT NULL, author_name TEXT NOT NULL,
+                    committed_at INTEGER NOT NULL, landed_at INTEGER NOT NULL,
+                    author_name TEXT NOT NULL,
                     author_email TEXT NOT NULL, message TEXT NOT NULL,
                     is_fix INTEGER NOT NULL, is_merge INTEGER NOT NULL,
                     files_changed INTEGER NOT NULL, additions INTEGER NOT NULL,
@@ -75,12 +76,14 @@ class IndexStore:
                 );
                 CREATE TABLE imports (
                     path TEXT NOT NULL, imported_path TEXT NOT NULL,
-                    PRIMARY KEY (path, imported_path)
+                    source_commit TEXT NOT NULL, landed_at INTEGER NOT NULL,
+                    PRIMARY KEY (path, imported_path, source_commit)
                 );
                 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 CREATE INDEX bug_intro_path_idx ON bug_intro(path);
                 CREATE INDEX file_changes_path_idx ON file_changes(path);
-                PRAGMA user_version = 2;
+                CREATE INDEX imports_target_landed_idx ON imports(imported_path, landed_at);
+                PRAGMA user_version = 4;
                 """
             )
             self.connection.commit()
@@ -89,7 +92,44 @@ class IndexStore:
                 """
                 ALTER TABLE commits ADD COLUMN parents TEXT NOT NULL DEFAULT '[]';
                 ALTER TABLE cochange ADD COLUMN last_sha TEXT NOT NULL DEFAULT '';
-                PRAGMA user_version = 2;
+                ALTER TABLE commits ADD COLUMN landed_at INTEGER NOT NULL DEFAULT 0;
+                DROP TABLE imports;
+                CREATE TABLE imports (
+                    path TEXT NOT NULL, imported_path TEXT NOT NULL,
+                    source_commit TEXT NOT NULL, landed_at INTEGER NOT NULL,
+                    PRIMARY KEY (path, imported_path, source_commit)
+                );
+                CREATE INDEX imports_target_landed_idx ON imports(imported_path, landed_at);
+                PRAGMA user_version = 4;
+                """
+            )
+            self.connection.commit()
+        elif version == 2:
+            self.connection.executescript(
+                """
+                ALTER TABLE commits ADD COLUMN landed_at INTEGER NOT NULL DEFAULT 0;
+                DROP TABLE imports;
+                CREATE TABLE imports (
+                    path TEXT NOT NULL, imported_path TEXT NOT NULL,
+                    source_commit TEXT NOT NULL, landed_at INTEGER NOT NULL,
+                    PRIMARY KEY (path, imported_path, source_commit)
+                );
+                CREATE INDEX imports_target_landed_idx ON imports(imported_path, landed_at);
+                PRAGMA user_version = 4;
+                """
+            )
+            self.connection.commit()
+        elif version == 3:
+            self.connection.executescript(
+                """
+                DROP TABLE imports;
+                CREATE TABLE imports (
+                    path TEXT NOT NULL, imported_path TEXT NOT NULL,
+                    source_commit TEXT NOT NULL, landed_at INTEGER NOT NULL,
+                    PRIMARY KEY (path, imported_path, source_commit)
+                );
+                CREATE INDEX imports_target_landed_idx ON imports(imported_path, landed_at);
+                PRAGMA user_version = 4;
                 """
             )
             self.connection.commit()
@@ -107,6 +147,7 @@ class IndexStore:
         self.connection.executemany("DELETE FROM bug_intro WHERE fix_sha = ?", values)
         self.connection.executemany("DELETE FROM file_changes WHERE commit_sha = ?", values)
         self.connection.executemany("DELETE FROM commits WHERE sha = ?", values)
+        self.connection.executemany("DELETE FROM imports WHERE source_commit = ?", values)
 
     def get_meta(self, key: str) -> Optional[str]:
         row = self.connection.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

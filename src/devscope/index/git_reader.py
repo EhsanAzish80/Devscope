@@ -3,6 +3,7 @@
 import os
 import subprocess
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -75,12 +76,18 @@ class GitReader:
         )
         if completed.returncode != 0:
             detail = completed.stderr.strip() or "Git command failed"
+            lowered = detail.lower()
+            if "promisor remote" in lowered or "lazy fetch" in lowered:
+                raise GitError(
+                    "Repository is missing promised Git objects. Use a full clone or run "
+                    "`git fetch --refetch` before indexing."
+                )
             raise GitError(detail)
         return completed.stdout
 
-    def head(self) -> str:
-        """Return the current commit."""
-        return self.run(self.root, "rev-parse", "--verify", "HEAD").strip()
+    def head(self, ref: str = "HEAD") -> str:
+        """Resolve a commit ref without assuming the working tree branch."""
+        return self.run(self.root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
 
     def is_ancestor(self, older: str, newer: str) -> bool:
         """Return whether older is reachable from newer."""
@@ -90,12 +97,12 @@ class GitReader:
             return False
         return True
 
-    def revisions(self, *, since: Optional[str], max_count: int) -> list[str]:
+    def revisions(self, *, since: Optional[str], max_count: int, ref: str = "HEAD") -> list[str]:
         """Return the selected history oldest first."""
         args = ["rev-list", "--topo-order", f"--max-count={max_count}"]
         if since:
             args.append(f"--since={since}")
-        args.append("HEAD")
+        args.append(ref)
         return list(reversed(self.run(self.root, *args).splitlines()))
 
     def commit_info(self, sha: str) -> CommitInfo:
@@ -105,7 +112,7 @@ class GitReader:
             "show",
             "-s",
             "--no-show-signature",
-            "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%ct%x1f%B%x1e",
+            "--format=%H%x1f%P%x1f%aN%x1f%aE%x1f%at%x1f%ct%x1f%B%x1e",
             sha,
         )
         fields = payload.rstrip("\n\x1e").split("\x1f", 6)
@@ -132,7 +139,7 @@ class GitReader:
             "--stdin",
             "-z",
             "--no-show-signature",
-            "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%ct%x00%B",
+            "--format=%H%x00%P%x00%aN%x00%aE%x00%at%x00%ct%x00%B",
             input_text="\n".join(revisions),
         )
         fields = payload.rstrip("\0").split("\0")
@@ -152,6 +159,67 @@ class GitReader:
                 committed_at=int(committed_at),
                 message=message.strip(),
             )
+        return result
+
+    def landed_at_pending(
+        self, pending: Sequence[str], infos: dict[str, CommitInfo], ref: str = "HEAD"
+    ) -> dict[str, int]:
+        """Map only newly indexed commits to their first-parent landing timestamps."""
+        selected = set(pending)
+        if not selected:
+            return {}
+        first_parent_rows = self.run(
+            self.root, "rev-list", "--first-parent", "--parents", ref
+        ).splitlines()
+        first_parent = [row.split()[0] for row in first_parent_rows]
+        parents_by_sha: dict[str, tuple[str, ...]] = {}
+        for row in first_parent_rows:
+            parts = row.split()
+            parents_by_sha[parts[0]] = tuple(parts[1:])
+        mainline = set(first_parent)
+        result = {
+            sha: infos[sha].committed_at for sha in selected.intersection(mainline) if sha in infos
+        }
+        merges = [
+            (sha, infos[sha].parents[0], infos[sha].committed_at)
+            for sha in reversed(first_parent)
+            if sha in infos and len(infos[sha].parents) > 1
+        ]
+
+        def merged_commits(item: tuple[str, str, int]) -> list[str]:
+            merge_sha, first_parent_sha, _landed_at = item
+            return self.run(self.root, "rev-list", f"^{first_parent_sha}", merge_sha).splitlines()
+
+        if merges:
+            workers = min(8, len(merges))
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                batches = list(executor.map(merged_commits, merges))
+            for (_merge_sha, _first_parent_sha, landed_at), commits in zip(merges, batches):
+                for sha in commits:
+                    if sha in selected and sha not in mainline and sha not in result:
+                        result[sha] = landed_at
+
+        missing = selected.difference(result)
+        if missing:
+            new_merge_shas = {item[0] for item in merges}
+            for merge_sha in reversed(first_parent):
+                parents = parents_by_sha[merge_sha]
+                if len(parents) <= 1 or merge_sha in new_merge_shas:
+                    continue
+                reachable = set(
+                    self.run(self.root, "rev-list", f"^{parents[0]}", merge_sha).splitlines()
+                )
+                matched = missing.intersection(reachable)
+                if not matched:
+                    continue
+                landed_at = self.commit_info(merge_sha).committed_at
+                for sha in matched:
+                    result[sha] = landed_at
+                missing.difference_update(matched)
+                if not missing:
+                    break
+        if missing:
+            raise GitError(f"Could not determine landing time for {len(missing)} commits")
         return result
 
     def changes(self, sha: str) -> list[FileChange]:
