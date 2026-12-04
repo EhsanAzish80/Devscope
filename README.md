@@ -86,10 +86,14 @@ MIT licensed. See [LICENSE](LICENSE).
 
 ### Compare a pull request with its base
 
-Start with a local scan, then compare committed changes:
+The comparison command is available in the merged source and is not yet in the
+published PyPI package. From your repository root, install the verified CLI commit
+in a virtual environment (macOS/Linux):
 
 ```bash
-python -m pip install -e .
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'git+https://github.com/EhsanAzish80/Devscope.git@d9849fddd644f98a67985115af74c74ff0a5230e'
 devscope scan .
 git fetch origin main
 devscope compare . --base origin/main
@@ -108,7 +112,9 @@ Git activity is excluded from both snapshots; symlinks, submodules, and files
 excluded by Git archive attributes are omitted. Full history and both refs must
 be available. The command is advisory and does not impose regression gates.
 
-A minimal onboarding workflow (use the Devscope revision containing `compare`):
+Save this as `.github/workflows/devscope.yml`, or copy the complete
+[example workflow](examples/pr-comparison.yml). It compares the PR's exact head
+commit with its merge base and requires no write permissions:
 
 ```yaml
 name: PR comparison
@@ -126,12 +132,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # Until this command is released, install a reviewed Devscope commit:
-      - run: pip install 'git+https://github.com/EhsanAzish80/Devscope.git@<reviewed-commit-sha>'
+      # Merged, compare-capable CLI commit; no unreleased PyPI version required.
+      - run: python -m pip install 'git+https://github.com/EhsanAzish80/Devscope.git@d9849fddd644f98a67985115af74c74ff0a5230e'
       - name: Compare committed snapshots
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: devscope compare . --base "$BASE_SHA" --format markdown >> "$GITHUB_STEP_SUMMARY"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: devscope compare . --base "$BASE_SHA" --head "$HEAD_SHA" --format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
 This adds a job summary without posting comments or granting write permissions.
+
+The GitHub Action can also update one PR comment with the comparison. See the
+[Action's comparison setup](https://github.com/EhsanAzish80/devscope-action#pr-comparison)
+for its pinned installation, required history, and optional comment permission.
