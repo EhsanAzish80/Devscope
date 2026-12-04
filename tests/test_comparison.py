@@ -102,3 +102,27 @@ def test_review_area_transitions() -> None:
     assert "Base: 1000 lines" in markdown
     assert "Head: 1500 lines" in markdown
     assert "| Lines | 2000 | 2500 | +500 |" in markdown
+
+
+def test_comparison_keeps_review_areas_beyond_top_ten(tmp_path: Path) -> None:
+    from devscope.comparison import _snapshot
+
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "config", "user.name", "Test")
+    git(tmp_path, "config", "user.email", "test@example.com")
+    for index in range(12):
+        (tmp_path / f"module_{index}.py").write_text("pass\n" * (510 + index))
+    base = commit(tmp_path, "twelve review areas")
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    result = _snapshot(tmp_path, base, snapshot)
+    import shutil
+
+    shutil.rmtree(snapshot)
+    assert len(result.hotspots) == 12
+    (tmp_path / "module_11.py").write_text("pass\n" * 600)
+    commit(tmp_path, "one changed review area")
+    comparison = compare_revisions(tmp_path, base)
+    assert [(area["file_path"], area["status"]) for area in comparison["review_areas"]] == [
+        ("module_11.py", "changed")
+    ]

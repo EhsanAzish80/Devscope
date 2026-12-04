@@ -105,6 +105,7 @@ class CodebaseAnalyzer:
         detect_git: bool = True,
         enable_intelligence: bool = True,
         cache_manager: Optional[CacheManager] = None,
+        max_hotspots: int = 10,
     ):
         """Initialize the analyzer.
 
@@ -113,7 +114,9 @@ class CodebaseAnalyzer:
             detect_git: Whether to detect and use git repository info
             enable_intelligence: Whether to run extended intelligence analysis
             cache_manager: Optional cache manager for performance
+            max_hotspots: Maximum review areas to retain (comparisons request all)
         """
+        self.max_hotspots = max_hotspots
         self.root_path = root_path
         self.detect_git = detect_git
         self.enable_intelligence = enable_intelligence
@@ -332,7 +335,9 @@ class CodebaseAnalyzer:
 
         # Hotspot detection
         hotspot_detector = HotspotDetector(self.root_path)
-        hotspots = hotspot_detector.detect(code_line_counts, test_files)
+        hotspots = hotspot_detector.detect(
+            code_line_counts, test_files, max_results=self.max_hotspots
+        )
 
         # Dependency detection
         dependency_detector = DependencyDetector(self.root_path)

@@ -3,6 +3,7 @@
 import io
 import stat
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -27,7 +28,7 @@ def _snapshot(repo: Path, revision: str, destination: Path) -> AnalysisResult:
             if stat.S_ISLNK(member.external_attr >> 16):
                 continue
             files.extract(member, destination)
-    return CodebaseAnalyzer(destination, detect_git=False).analyze()
+    return CodebaseAnalyzer(destination, detect_git=False, max_hotspots=sys.maxsize).analyze()
 
 
 def compare_results(base: AnalysisResult, head: AnalysisResult) -> dict[str, Any]:
@@ -115,7 +116,13 @@ def comparison_markdown(result: dict[str, Any]) -> str:
         )
     lines.extend(["", "### Changed review areas", ""])
     for area in result["review_areas"]:
-        path = area["file_path"].replace("`", "&#96;").replace("<", "&lt;")
+        path = (
+            area["file_path"]
+            .replace("`", "&#96;")
+            .replace("<", "&lt;")
+            .replace("\n", " ")
+            .replace("\r", " ")
+        )
         lines.append(f"- {area['status'].title()}: `{path}`")
         for side in ("base", "head"):
             reason = area[f"{side}_reason"]
