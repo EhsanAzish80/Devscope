@@ -84,14 +84,11 @@ class GitReader:
 
     def is_ancestor(self, older: str, newer: str) -> bool:
         """Return whether older is reachable from newer."""
-        completed = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", older, newer],
-            cwd=self.root,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        return completed.returncode == 0
+        try:
+            self.run(self.root, "merge-base", "--is-ancestor", older, newer)
+        except GitError:
+            return False
+        return True
 
     def revisions(self, *, since: Optional[str], max_count: int) -> list[str]:
         """Return the selected history oldest first."""
@@ -210,6 +207,7 @@ class GitReader:
             "diff",
             "--no-ext-diff",
             "--no-textconv",
+            "-M",
             "--unified=0",
             parent,
             child,
@@ -217,17 +215,12 @@ class GitReader:
             *paths,
         )
 
-    def blame(self, revision: str, path: str, start: int, end: int) -> str:
-        """Blame one inclusive range using move/copy detection."""
-        return self.run(
-            self.root,
-            "blame",
-            "--line-porcelain",
-            "-w",
-            "-M",
-            "-C",
-            f"-L{start},{end}",
-            revision,
-            "--",
-            path,
-        )
+    def blame(self, revision: str, path: str, ranges: Sequence[tuple[int, int]]) -> str:
+        """Blame several inclusive ranges in one move/copy-aware call."""
+        args = ["blame", "--line-porcelain", "-w", "-M", "-C"]
+        ignore_revs = self.root / ".git-blame-ignore-revs"
+        if ignore_revs.is_file():
+            args.append("--ignore-revs-file=.git-blame-ignore-revs")
+        for start, end in ranges:
+            args.append(f"-L{start},{end}")
+        return self.run(self.root, *args, revision, "--", path)

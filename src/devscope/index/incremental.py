@@ -57,29 +57,31 @@ def _run_szz_job(job: _SzzJob) -> list[_SzzEvidence]:
     moved_code = added_lines(diff)
     parent_lines = git.text(job.parent, old_path)
     evidence: list[_SzzEvidence] = []
-    for start, end in removed_ranges(diff):
-        for blamed in parse_blame(git.blame(job.parent, old_path, start, end), old_path):
-            content = (
-                parent_lines[blamed.original_line - 1]
-                if blamed.original_line <= len(parent_lines)
-                else ""
+    ranges = removed_ranges(diff)
+    if not ranges:
+        return []
+    for blamed in parse_blame(git.blame(job.parent, old_path, ranges), old_path):
+        content = (
+            parent_lines[blamed.original_line - 1]
+            if blamed.original_line <= len(parent_lines)
+            else ""
+        )
+        if (
+            is_ignored_line(content, old_path)
+            or content.strip() in moved_code
+            or blamed.sha.startswith("0000000")
+        ):
+            continue
+        evidence.append(
+            _SzzEvidence(
+                blamed.sha,
+                job.fix_sha,
+                job.change.path,
+                blamed.path,
+                blamed.original_line,
+                job.fix_ts,
             )
-            if (
-                is_ignored_line(content, old_path)
-                or content.strip() in moved_code
-                or blamed.sha.startswith("0000000")
-            ):
-                continue
-            evidence.append(
-                _SzzEvidence(
-                    blamed.sha,
-                    job.fix_sha,
-                    job.change.path,
-                    blamed.path,
-                    blamed.original_line,
-                    job.fix_ts,
-                )
-            )
+        )
     return evidence
 
 
@@ -110,21 +112,20 @@ class RepositoryIndexer:
         )
         with IndexStore(self.path) as store:
             previous_head = store.get_meta("head")
-            stored_settings = store.get_meta("settings")
-            needs_rebuild = rebuild or (stored_settings is not None and stored_settings != settings)
+            needs_rebuild = rebuild
             if previous_head and not self.git.is_ancestor(previous_head, head):
                 needs_rebuild = True
             existing = {str(row[0]) for row in store.rows("SELECT sha FROM commits")}
-            if existing.difference(revisions):
-                needs_rebuild = True
-            if needs_rebuild:
-                store.clear()
-                store.connection.commit()
-                previous_head = None
-                existing.clear()
-            pending = [revision for revision in revisions if revision not in existing]
             try:
                 store.connection.execute("BEGIN")
+                if needs_rebuild:
+                    store.clear()
+                    existing.clear()
+                else:
+                    stale = existing.difference(revisions)
+                    store.prune_commits(stale)
+                    existing.difference_update(stale)
+                pending = [revision for revision in revisions if revision not in existing]
                 self._commit_infos = self.git.commit_infos(pending)
                 self._szz_jobs = []
                 for sha in pending:
@@ -204,12 +205,15 @@ class RepositoryIndexer:
             ) as executor:
                 batches = list(executor.map(_run_szz_job, self._szz_jobs, chunksize=4))
         evidence = [item for batch in batches for item in batch]
-        intro_times = {
-            str(row[0]): int(row[1]) for row in store.rows("SELECT sha, committed_at FROM commits")
+        intro_metadata = {
+            str(row[0]): (int(row[1]), int(row[2]))
+            for row in store.rows("SELECT sha, committed_at, files_changed FROM commits")
         }
-        missing = sorted({item.intro_sha for item in evidence}.difference(intro_times))
+        missing = sorted({item.intro_sha for item in evidence}.difference(intro_metadata))
         for sha, info in self.git.commit_infos(missing).items():
-            intro_times[sha] = info.committed_at
+            intro_metadata[sha] = (info.committed_at, len(self.git.changes(sha)))
+
+        evidence = [item for item in evidence if intro_metadata[item.intro_sha][1] <= MAX_FIX_FILES]
 
         grouped: dict[tuple[str, str, str, str, int], list[int]] = {}
         for item in evidence:
@@ -224,7 +228,7 @@ class RepositoryIndexer:
                     path,
                     intro_path,
                     json.dumps(sorted(set(lines))),
-                    intro_times[intro_sha],
+                    intro_metadata[intro_sha][0],
                     fix_ts,
                 )
                 for (intro_sha, fix_sha, path, intro_path, fix_ts), lines in grouped.items()

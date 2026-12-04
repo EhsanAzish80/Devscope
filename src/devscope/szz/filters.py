@@ -55,4 +55,6 @@ def is_ignored_line(line: str, path: str = "") -> bool:
     stripped = line.strip()
     if not stripped or stripped.startswith(("//", "/*", "*", "<!--")):
         return True
+    if stripped == "end" or all(not character.isalnum() for character in stripped):
+        return True
     return PurePosixPath(path).suffix.lower() in {".py", ".rb"} and stripped.startswith("#")

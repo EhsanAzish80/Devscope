@@ -12,10 +12,14 @@ COSMETIC = re.compile(
     r"\b(typo|lint|format(?:ting)?|style|docs?|documentation|ci|test(?:s)?\s+only)\b", re.I
 )
 REVERT = re.compile(r"\brevert(?:ed|s|ing)?\b", re.I)
+REAL_DEFECT = re.compile(r"\b(bug(?:fix)?|regress(?:ion)?|hotfix|crash(?:e[ds])?)\b", re.I)
 
 
 def is_fix_message(message: str) -> bool:
     """Return whether a commit message is a likely production defect fix."""
-    if REVERT.search(message):
+    subject = message.splitlines()[0] if message.splitlines() else ""
+    if REVERT.search(subject):
         return True
-    return bool(FIX.search(message)) and not bool(COSMETIC.search(message))
+    if not FIX.search(subject):
+        return False
+    return not COSMETIC.search(subject) or bool(REAL_DEFECT.search(subject))

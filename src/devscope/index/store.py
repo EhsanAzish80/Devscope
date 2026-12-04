@@ -96,10 +96,18 @@ class IndexStore:
 
     def clear(self) -> None:
         """Clear indexed data while retaining the schema."""
-        self.connection.executescript(
-            "DELETE FROM bug_intro; DELETE FROM cochange; DELETE FROM imports; "
-            "DELETE FROM file_changes; DELETE FROM commits; DELETE FROM meta;"
-        )
+        for table in ("bug_intro", "cochange", "imports", "file_changes", "commits", "meta"):
+            self.connection.execute(f"DELETE FROM {table}")
+
+    def prune_commits(self, shas: set[str]) -> None:
+        """Remove commits that aged out of the selected history window."""
+        if not shas:
+            return
+        values = [(sha,) for sha in shas]
+        self.connection.executemany("DELETE FROM bug_intro WHERE intro_sha = ?", values)
+        self.connection.executemany("DELETE FROM bug_intro WHERE fix_sha = ?", values)
+        self.connection.executemany("DELETE FROM file_changes WHERE commit_sha = ?", values)
+        self.connection.executemany("DELETE FROM commits WHERE sha = ?", values)
 
     def get_meta(self, key: str) -> Optional[str]:
         row = self.connection.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
