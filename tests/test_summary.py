@@ -144,6 +144,33 @@ class TestMarkdownGeneration:
 
             # Check performance line
             assert "⚡ Scan time:" in output
+            assert "not code coverage" in output
+
+    def test_summary_json_explains_findings(self) -> None:
+        """Consumers receive named score components and review areas."""
+        with TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "main.py").write_text("value = 1\n" * 600)
+            (root / "test_main.py").write_text("def test_value(): pass\n")
+
+            result = CliRunner().invoke(cli, ["summary", str(root), "--no-git", "--json"])
+
+            assert result.exit_code == 0
+            report = json.loads(result.output)
+            assert report["health"]["components"]["overall"] >= 0
+            assert report["test_files"] == 1
+            assert report["source_files"] == 1
+            assert report["review_areas"][0]["file_path"] == "main.py"
+
+    def test_summary_json_has_empty_review_areas(self) -> None:
+        """Consumers can iterate review areas even when none are found."""
+        with TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "main.py").write_text("value = 1\n")
+            (root / "test_main.py").write_text("def test_value(): pass\n")
+            result = CliRunner().invoke(cli, ["summary", str(root), "--no-git", "--json"])
+            assert result.exit_code == 0
+            assert json.loads(result.output)["review_areas"] == []
 
     def test_generate_markdown_with_badges(self) -> None:
         """Test markdown summary with badges."""
@@ -190,7 +217,9 @@ class TestMarkdownGeneration:
 
             # First run with cleared cache (will have low/zero hit rate)
             runner = CliRunner()
-            result = runner.invoke(cli, ["summary", str(root), "--no-git", "--clear-cache", "--badges"])
+            result = runner.invoke(
+                cli, ["summary", str(root), "--no-git", "--clear-cache", "--badges"]
+            )
 
             assert result.exit_code == 0
             output = result.output
@@ -235,7 +264,7 @@ class TestCompactSummary:
             assert result.exit_code == 0
             output = result.output
 
-            assert "tests" in output
+            assert "test-file ratio" in output
 
 
 class TestJSONSummary:
@@ -339,7 +368,9 @@ class TestSummaryCLIIntegration:
             assert result1.exit_code == 0
 
             # Second run with clear cache
-            result2 = runner.invoke(cli, ["summary", str(root), "--no-git", "--clear-cache", "--json"])
+            result2 = runner.invoke(
+                cli, ["summary", str(root), "--no-git", "--clear-cache", "--json"]
+            )
             assert result2.exit_code == 0
 
             output_data = json.loads(result2.output)
@@ -436,6 +467,7 @@ class TestHealthBlockGeneration:
             assert result.exit_code == 0
 
             from devscope.analyzer import CodebaseAnalyzer
+
             analyzer = CodebaseAnalyzer(root, detect_git=False, enable_intelligence=True)
             analysis_result = analyzer.analyze()
 
@@ -456,6 +488,7 @@ class TestHealthBlockGeneration:
             (root / "test.py").write_text("def hello(): pass\n" * 10)
 
             from devscope.analyzer import CodebaseAnalyzer
+
             analyzer = CodebaseAnalyzer(root, detect_git=False, enable_intelligence=True)
 
             # Run analysis twice
@@ -476,6 +509,7 @@ class TestHealthBlockGeneration:
             (root / "test.py").write_text("def hello(): pass\n" * 10)
 
             from devscope.analyzer import CodebaseAnalyzer
+
             analyzer = CodebaseAnalyzer(root, detect_git=False, enable_intelligence=True)
             analysis_result = analyzer.analyze()
 
@@ -548,6 +582,7 @@ More content below.
 
             # Get modified time
             import time
+
             time.sleep(0.1)  # Ensure timestamps differ if file changes
             mtime1 = readme.stat().st_mtime
 
@@ -724,4 +759,3 @@ More content below.
 
             # Verify old content replaced
             assert "Old content here" not in updated_content
-

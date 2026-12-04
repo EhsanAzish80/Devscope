@@ -6,7 +6,7 @@ from devscope.models import TestMetrics
 
 
 class TestDetector:
-    """Detects test files and calculates test coverage metrics."""
+    """Detects test files and calculates a test-file to source-file ratio."""
 
     # Common test directory names
     TEST_DIRS = {
@@ -62,19 +62,21 @@ class TestDetector:
         self.root_path = root_path
 
     def detect(self, all_files: list[Path]) -> TestMetrics:
-        """Detect test files and calculate metrics.
+        """Detect code test files and calculate their ratio to source files.
 
         Args:
             all_files: List of all files in the project
 
         Returns:
-            TestMetrics with test coverage information
+            TestMetrics with counts and a file ratio, not code coverage
         """
         test_files: set[Path] = set()
         source_files: set[Path] = set()
 
         for file_path in all_files:
             try:
+                if not self._is_source_file(file_path):
+                    continue
                 rel_path = file_path.relative_to(self.root_path)
                 path_str = str(rel_path).lower()
                 file_name = file_path.name.lower()
@@ -83,9 +85,7 @@ class TestDetector:
                 if self._is_test_file(rel_path, file_name, path_str):
                     test_files.add(file_path)
                 else:
-                    # Consider it a source file if it's code
-                    if self._is_source_file(file_path):
-                        source_files.add(file_path)
+                    source_files.add(file_path)
 
             except ValueError:
                 continue
@@ -115,6 +115,8 @@ class TestDetector:
 
         for file_path in all_files:
             try:
+                if not self._is_source_file(file_path):
+                    continue
                 rel_path = file_path.relative_to(self.root_path)
                 path_str = str(rel_path).lower()
                 file_name = file_path.name.lower()

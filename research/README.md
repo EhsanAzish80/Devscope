@@ -217,7 +217,7 @@ To add your repository analysis to this dataset:
 - [Devscope Documentation](../README.md)
 - [Analysis Methodology](../docs/methodology.md)
 - [Scoring System](../docs/scoring.md)
-- [GitHub Action](../devscope-action/README.md)
+- [GitHub Action](https://github.com/EhsanAzish80/devscope-action)
 
 ## 📄 License
 

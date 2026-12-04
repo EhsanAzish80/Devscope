@@ -244,14 +244,17 @@ def generate_markdown_summary(result: AnalysisResult, include_badges: bool = Fal
     if result.health_score:
         grade = result.health_score.maintainability_grade
         overall_score = result.health_score.score_breakdown.get("overall", 0)
-        lines.append(f"**Health:** {grade} ({overall_score:.1f})  ")
+        lines.append(f"**Heuristic grade:** {grade} ({overall_score:.1f})  ")
         lines.append(f"**Risk:** {result.health_score.risk_level.value}  ")
         lines.append(f"**Onboarding:** {result.health_score.onboarding_difficulty.value}  \n")
 
     # Test metrics
     if result.test_metrics:
-        test_ratio = result.test_metrics.test_ratio
-        lines.append(f"**Tests:** {test_ratio:.2f} ratio  ")
+        tests = result.test_metrics
+        lines.append(
+            f"**Test files:** {tests.test_file_count} / {tests.source_file_count} source files "
+            f"({tests.test_ratio:.2f} ratio; not code coverage)  "
+        )
 
     # Dependencies
     if result.dependencies:
@@ -266,10 +269,12 @@ def generate_markdown_summary(result: AnalysisResult, include_badges: bool = Fal
     else:
         lines.append("")
 
-    # Top hotspot
+    # Review areas are explicit file-level signals, not measured defect risk.
     if result.hotspots:
-        hotspot = result.hotspots[0]
-        lines.append(f"**Top hotspot:** {hotspot.file_path} ({hotspot.lines_of_code} LOC, {hotspot.reason})\n")
+        lines.append("\n**Files to review:**")
+        for hotspot in result.hotspots[:3]:
+            lines.append(f"- `{hotspot.file_path}`: {hotspot.reason}")
+        lines.append("")
 
     # Performance line
     cache_info = ""
@@ -302,7 +307,7 @@ def generate_compact_summary(result: AnalysisResult) -> str:
 
     if result.test_metrics:
         test_ratio = result.test_metrics.test_ratio
-        parts.append(f"· {test_ratio:.2f} tests")
+        parts.append(f"· {test_ratio:.2f} test-file ratio")
 
     parts.append(f"· {result.scan_time:.2f}s ⚡")
 
@@ -337,7 +342,8 @@ def generate_health_block(result: AnalysisResult, include_timing: bool = False) 
     # Repository metadata - consistent formatting
     # Use basename of repo_name for stability (avoids temp path issues)
     from pathlib import Path
-    repo_display = Path(result.repo_name).name if result.repo_name else 'Unknown'
+
+    repo_display = Path(result.repo_name).name if result.repo_name else "Unknown"
     lines.append(f"**Repo:** {repo_display}  ")
     lines.append(f"**Files:** {result.total_files}  ")
     lines.append(f"**Lines:** {result.total_lines}  ")
@@ -353,14 +359,18 @@ def generate_health_block(result: AnalysisResult, include_timing: bool = False) 
     if result.health_score:
         grade = result.health_score.maintainability_grade
         overall_score = result.health_score.score_breakdown.get("overall", 0)
-        lines.append(f"**Health:** {grade} ({overall_score:.1f})  ")
+        lines.append(f"**Heuristic grade:** {grade} ({overall_score:.1f})  ")
         lines.append(f"**Risk:** {result.health_score.risk_level.value}  ")
         lines.append(f"**Onboarding:** {result.health_score.onboarding_difficulty.value}  \n")
 
     # Test metrics
     if result.test_metrics:
         test_ratio = result.test_metrics.test_ratio
-        lines.append(f"**Tests:** {test_ratio:.2f} ratio  ")
+        lines.append(
+            f"**Test files:** {result.test_metrics.test_file_count} / "
+            f"{result.test_metrics.source_file_count} source files "
+            f"({test_ratio:.2f} ratio; not code coverage)  "
+        )
 
     # Git metrics
     if result.git_metrics and result.git_metrics.is_git_repo:
@@ -375,7 +385,9 @@ def generate_health_block(result: AnalysisResult, include_timing: bool = False) 
         hotspot = result.hotspots[0]
         # Use basename for file path to avoid temp directory issues
         hotspot_file = Path(hotspot.file_path).name
-        lines.append(f"**Top hotspot:** {hotspot_file} ({hotspot.lines_of_code} LOC, {hotspot.reason})\n")
+        lines.append(
+            f"**Top hotspot:** {hotspot_file} ({hotspot.lines_of_code} LOC, {hotspot.reason})\n"
+        )
 
     # Performance - only if explicitly requested (non-deterministic)
     if include_timing:
@@ -399,6 +411,14 @@ def generate_json_summary(result: AnalysisResult) -> dict[str, Any]:
         "total_lines": result.total_lines,
         "languages": result.languages,
         "scan_time": result.scan_time,
+        "review_areas": [
+            {
+                "file_path": item.file_path,
+                "reason": item.reason,
+                "lines_of_code": item.lines_of_code,
+            }
+            for item in result.hotspots[:3]
+        ],
     }
 
     if result.health_score:
@@ -407,10 +427,13 @@ def generate_json_summary(result: AnalysisResult) -> dict[str, Any]:
             "score": result.health_score.score_breakdown.get("overall", 0.0),
             "risk": result.health_score.risk_level.value,
             "onboarding": result.health_score.onboarding_difficulty.value,
+            "components": result.health_score.score_breakdown,
         }
 
     if result.test_metrics:
         summary["test_ratio"] = result.test_metrics.test_ratio
+        summary["test_files"] = result.test_metrics.test_file_count
+        summary["source_files"] = result.test_metrics.source_file_count
 
     if result.hotspots:
         hotspot = result.hotspots[0]
