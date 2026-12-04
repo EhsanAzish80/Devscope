@@ -1030,6 +1030,40 @@ def onboard(path: str, config: Optional[Path], output_format: str, output: Optio
         raise click.ClickException(str(error)) from error
 
 
+@cli.command()
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["terminal", "markdown", "json", "html"]),
+    default="terminal",
+)
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
+def demo(output_format: str, output: Optional[Path]) -> None:
+    """Try a labelled sample review without Git, setup or a repository."""
+    from devscope.demo import demo_report, render_demo
+    from devscope.reports import report_html, report_markdown
+
+    report = demo_report()
+    if output_format == "terminal" and output is None:
+        render_demo(console, report)
+        return
+    rendered = (
+        json.dumps(report, indent=2, sort_keys=True)
+        if output_format == "json"
+        else report_html(report)
+        if output_format == "html"
+        else report_markdown(report)
+    )
+    try:
+        if output:
+            output.write_text(rendered + "\n", encoding="utf-8")
+            click.echo(f"Demo report saved to {output} (synthetic sample)")
+        else:
+            click.echo(rendered)
+    except OSError as error:
+        raise click.ClickException(str(error)) from error
+
+
 def main() -> None:
     """Entry point for the CLI."""
     cli()

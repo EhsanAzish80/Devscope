@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0",
+  "kind": "review",
+  "demo": true,
+  "target_commit": "1111111111111111111111111111111111111111",
+  "base_commit": "1111111111111111111111111111111111111111",
+  "head_commit": "2222222222222222222222222222222222222222",
+  "history": {
+    "commits_analyzed": 40,
+    "limit": 200,
+    "revision": "1111111111111111111111111111111111111111"
+  },
+  "packages": [],
+  "package_summary": [],
+  "changed_source_files": 2,
+  "checklist": [
+    {
+      "path": "billing/service.py",
+      "line": 453,
+      "lines": 635,
+      "recent_commits": 12,
+      "related_files": [
+        {
+          "path": "billing/models.py",
+          "cochanges": 6
+        }
+      ],
+      "findings": [
+        {
+          "id": "demo-large-file",
+          "rule": "large-file",
+          "path": "billing/service.py",
+          "line": 1,
+          "severity": "warning",
+          "status": "new",
+          "message": "635 lines exceeds the configured 500-line review threshold",
+          "evidence": {
+            "lines": 635,
+            "threshold": 500
+          }
+        },
+        {
+          "id": "demo-uncovered-lines",
+          "rule": "uncovered-added-lines",
+          "path": "billing/service.py",
+          "line": 453,
+          "severity": "warning",
+          "status": "new",
+          "message": "12 added executable lines have zero hits in the supplied report",
+          "evidence": {
+            "uncovered_lines": [
+              453,
+              454,
+              455,
+              456,
+              457,
+              458,
+              459,
+              460,
+              461,
+              462,
+              463,
+              464
+            ]
+          }
+        }
+      ],
+      "coverage": {
+        "covered": 171,
+        "uncovered": [
+          453,
+          454,
+          455,
+          456,
+          457,
+          458,
+          459,
+          460,
+          461,
+          462,
+          463,
+          464
+        ],
+        "unmapped_added_lines": 0
+      },
+      "priority": 218
+    },
+    {
+      "path": "auth/session.py",
+      "line": 24,
+      "lines": 148,
+      "recent_commits": 3,
+      "related_files": [],
+      "findings": [],
+      "coverage": null,
+      "priority": 4
+    }
+  ],
+  "history_hotspots": [
+    {
+      "path": "billing/service.py",
+      "lines": 635,
+      "recent_commits": 12,
+      "activity_weight": 7620
+    },
+    {
+      "path": "billing/models.py",
+      "lines": 210,
+      "recent_commits": 6,
+      "activity_weight": 1260
+    }
+  ],
+  "findings": [
+    {
+      "id": "demo-large-file",
+      "rule": "large-file",
+      "path": "billing/service.py",
+      "line": 1,
+      "severity": "warning",
+      "status": "new",
+      "message": "635 lines exceeds the configured 500-line review threshold",
+      "evidence": {
+        "lines": 635,
+        "threshold": 500
+      }
+    },
+    {
+      "id": "demo-uncovered-lines",
+      "rule": "uncovered-added-lines",
+      "path": "billing/service.py",
+      "line": 453,
+      "severity": "warning",
+      "status": "new",
+      "message": "12 added executable lines have zero hits in the supplied report",
+      "evidence": {
+        "uncovered_lines": [
+          453,
+          454,
+          455,
+          456,
+          457,
+          458,
+          459,
+          460,
+          461,
+          462,
+          463,
+          464
+        ]
+      }
+    }
+  ],
+  "new_warnings": 2,
+  "coverage": {
+    "available": true,
+    "commit": "2222222222222222222222222222222222222222",
+    "covered": 171,
+    "uncovered": 12,
+    "unmapped_added_lines": 0,
+    "percent": 93.4
+  },
+  "warnings": [
+    "Demo: all paths, commits, history and coverage are synthetic. No repository was scanned and no tests were executed."
+  ],
+  "notes": [
+    "File size and churn are review heuristics, not defect predictions.",
+    "Coverage percentages apply only to mapped added executable lines in a supplied report.",
+    "Begin with advisory reports; enable blocking gates only after choosing your policy."
+  ]
+}
