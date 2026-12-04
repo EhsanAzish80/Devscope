@@ -19,8 +19,10 @@ from devscope.risk.features import (
     defect_density,
     distinct_authors_12m,
     history_features,
+    importer_paths,
     log_lines_changed,
     missing_cochange_score,
+    pr_features,
     recent_fix_count,
     uncovered_added_lines,
 )
@@ -84,6 +86,8 @@ def test_every_public_feature_requires_explicit_as_of() -> None:
         blast_radius,
         uncovered_added_lines,
         history_features,
+        importer_paths,
+        pr_features,
     ]
     for function in functions:
         parameter = inspect.signature(function).parameters["as_of"]

@@ -5,6 +5,7 @@ import itertools
 import json
 import os
 import re
+import sqlite3
 import tempfile
 from collections import Counter
 from dataclasses import replace
@@ -15,6 +16,12 @@ from devscope.analyzer import CodebaseAnalyzer
 from devscope.comparison import _git, extract_snapshot
 from devscope.config import ReviewConfig, load_config
 from devscope.coverage import read_coverage
+from devscope.graph import graph_available
+from devscope.index.git_reader import GitReader
+from devscope.index.incremental import RepositoryIndexer
+from devscope.risk.evidence import build_evidence
+from devscope.risk.features import pr_features
+from devscope.risk.model import RiskModel
 
 
 def source_files(
@@ -132,6 +139,44 @@ def changed_lines(repo: Path, base: str, head: str, path: str) -> list[int]:
     return sorted(lines)
 
 
+def changed_stats(repo: Path, base: str, head: str) -> dict[str, tuple[int, int]]:
+    """Read NUL-safe per-file additions and deletions for the reviewed diff."""
+    raw = _git(repo, "diff", "--numstat", "--no-renames", "-z", base, head, "--")
+    result: dict[str, tuple[int, int]] = {}
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        fields = record.split(b"\t", 2)
+        if len(fields) != 3:
+            continue
+        added, deleted, path = fields
+        result[path.decode("utf-8", errors="replace")] = (
+            0 if added == b"-" else int(added),
+            0 if deleted == b"-" else int(deleted),
+        )
+    return result
+
+
+def ai_provenance(repo: Path, base: str, head: str) -> dict[str, int]:
+    """Count added lines from AI-trailed or bot-authored commits as context only."""
+    reader = GitReader(repo)
+    revisions = reader.run(repo, "rev-list", f"{base}..{head}").splitlines()
+    infos = reader.commit_infos(revisions)
+    changes = reader.changes_many(revisions)
+    result: Counter[str] = Counter()
+    trailer = re.compile(r"^Co-Authored-By:.*\b(?:Claude|Copilot|Cursor|Codex)\b", re.I | re.M)
+    bot = re.compile(r"(?:\[bot\]|\bbot\b)", re.I)
+    for sha, info in infos.items():
+        if not (
+            trailer.search(info.message)
+            or bot.search(info.author_name)
+            or bot.search(info.author_email)
+        ):
+            continue
+        result.update({change.path: change.additions for change in changes.get(sha, [])})
+    return dict(result)
+
+
 def baseline_ids(path: Path) -> set[str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if (
@@ -223,10 +268,10 @@ def review_repository(
             ).split(b"\0")
             if name
         ]
-        churn, pairs, commits = history(repo, target, config.history_limit)
+        _churn, _pairs, commits = history(repo, target, config.history_limit)
         warnings: list[str] = []
         coverage: dict[str, Any] = {"available": False}
-        coverage_files = {}
+        coverage_files: dict[str, dict[str, Any]] = {}
         if coverage_path is not None:
             if coverage_commit is None or resolve(coverage_commit) != head_sha:
                 raise ValueError(
@@ -280,49 +325,75 @@ def review_repository(
                 if item["id"] in old and item["rule"] != "uncovered-added-lines"
                 else "new"
             )
+        stats = changed_stats(repo, branch_point, head_sha)
+        ai_lines = ai_provenance(repo, branch_point, head_sha)
+        as_of = int(_git(repo, "show", "-s", "--format=%ct", target).decode().strip()) + 1
+        author_email = _git(repo, "show", "-s", "--format=%aE", head_sha).decode().strip()
+        indexed = RepositoryIndexer(repo).build()
+        ranked: list[tuple[str, Any, Any]] = []
+        changed_set = set(changed)
+        with sqlite3.connect(indexed.path) as database:
+            model = RiskModel(database, as_of=as_of)
+            for path in changed:
+                if path not in head_files:
+                    continue
+                additions, deletions = stats.get(path, (0, 0))
+                coverage_item = coverage_files.get(path)
+                uncovered_count: Optional[int] = (
+                    len(coverage_item["uncovered"]) if coverage_item is not None else None
+                )
+                features = pr_features(
+                    database,
+                    path,
+                    author_email,
+                    changed_set,
+                    additions,
+                    deletions,
+                    as_of=as_of,
+                    uncovered=uncovered_count,
+                    graph_enabled=graph_available(),
+                )
+                ranked.append((path, features, model.score(features)))
+            ranked.sort(key=lambda item: (-item[2].risk, item[0]))
+            risk_files = [
+                build_evidence(
+                    database,
+                    path,
+                    features,
+                    scored,
+                    changed_set,
+                    as_of=as_of,
+                    rank=rank,
+                    ai_authored_lines=ai_lines.get(path, 0),
+                )
+                for rank, (path, features, scored) in enumerate(ranked, 1)
+            ]
+
         checklist: list[dict[str, Any]] = []
+        risk_by_path = {item["path"]: item for item in risk_files}
         for path in changed:
             if path not in head_files:
                 continue
             issues = [item for item in findings if item["path"] == path]
-            related = sorted(
-                (
-                    (b if a == path else a, count)
-                    for (a, b), count in pairs.items()
-                    if path in (a, b) and count >= 2 and (b if a == path else a) in head_files
-                ),
-                key=lambda pair: (-pair[1], pair[0]),
-            )[:3]
+            risk_item = risk_by_path[path]
             checklist.append(
                 {
                     "path": path,
                     "line": min(changed_lines(repo, branch_point, head_sha, path) or [1]),
                     "lines": head_files[path],
-                    "recent_commits": churn[path],
-                    "related_files": [
-                        {"path": name, "cochanges": count} for name, count in related
-                    ],
+                    "risk": risk_item["risk"],
+                    "rank": risk_item["rank"],
+                    "calibration": risk_item["calibration"],
+                    "evidence": risk_item["evidence"],
+                    "context": risk_item["context"],
+                    "recent_commits": 0,
+                    "related_files": [],
                     "findings": issues,
                     "coverage": coverage_files.get(path),
-                    "priority": 100 * len(issues)
-                    + min(churn[path], 50)
-                    + min(head_files[path] // 100, 40),
+                    "priority": risk_item["risk"],
                 }
             )
-        checklist.sort(key=lambda item: (-item["priority"], item["path"]))
-        hotspot_candidates: list[dict[str, Any]] = [
-            {
-                "path": path,
-                "lines": lines,
-                "recent_commits": churn[path],
-                "activity_weight": lines * churn[path],
-            }
-            for path, lines in head_files.items()
-            if churn[path] > 0
-        ]
-        history_hotspots = sorted(
-            hotspot_candidates, key=lambda item: (-item["activity_weight"], item["path"])
-        )[: config.checklist_limit]
+        checklist.sort(key=lambda item: (item["rank"], item["path"]))
         package_summary = [
             {
                 "package": package,
@@ -338,7 +409,7 @@ def review_repository(
             for package in config.packages
         ]
         return {
-            "schema_version": "1.0",
+            "schema_version": 2,
             "kind": "review",
             "target_commit": target,
             "base_commit": branch_point,
@@ -350,7 +421,7 @@ def review_repository(
             },
             "packages": config.packages,
             "package_summary": package_summary,
-            "history_hotspots": history_hotspots,
+            "risk_files": risk_files,
             "changed_source_files": len(checklist),
             "checklist": checklist[: config.checklist_limit],
             "findings": findings,
@@ -358,10 +429,10 @@ def review_repository(
             "coverage": coverage,
             "warnings": warnings,
             "notes": [
-                "File size and churn are review heuristics, not defect predictions.",
+                "Risk v2 uses the repository's point-in-time history before the target revision.",
                 "Test-file proximity is not measured coverage.",
                 "Policy and default baseline come from the target commit; renames are treated as remove/add.",
-                "History excludes merge commits; co-change evidence ignores commits touching more than 30 files.",
+                "Co-change evidence ignores commits touching more than 30 files.",
                 "Snapshots omit symlinks and submodules; tracked files remain visible despite ignore/archive attributes.",
             ],
         }

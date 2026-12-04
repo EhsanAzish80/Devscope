@@ -1,0 +1,26 @@
+{
+  "intercept": 0.0,
+  "weights": {
+    "defect_density": 1.1,
+    "recent_fix_count": 0.5,
+    "churn_90d": 0.35,
+    "distinct_authors_12m": 0.2,
+    "author_prior_commits": -0.3,
+    "lines_changed": 0.45,
+    "missing_cochange": 0.65,
+    "blast_radius": 0.25,
+    "uncovered_added_lines": 0.4
+  },
+  "standardization": {
+    "defect_density": {"mean": 0.02, "scale": 0.08},
+    "recent_fix_count": {"mean": 0.5, "scale": 1.5},
+    "churn_90d": {"mean": 75.0, "scale": 180.0},
+    "distinct_authors_12m": {"mean": 2.0, "scale": 2.0},
+    "author_prior_commits": {"mean": 3.0, "scale": 6.0},
+    "lines_changed": {"mean": 2.5, "scale": 1.5},
+    "missing_cochange": {"mean": 0.1, "scale": 0.4},
+    "blast_radius": {"mean": 2.0, "scale": 6.0},
+    "uncovered_added_lines": {"mean": 1.0, "scale": 5.0}
+  },
+  "platt": {"a": 1.0, "b": 0.0}
+}

@@ -263,13 +263,13 @@ def test_cobertura_sources_resolve_to_repository_paths(tmp_path: Path) -> None:
         read_coverage(report, "/different/repo")
 
 
-def test_package_paths_normalize_and_history_hotspots_are_present(repository: Path) -> None:
+def test_package_paths_normalize_and_legacy_hotspots_are_removed(repository: Path) -> None:
     assert read_config({"packages": ["./packages/api/"]}).packages == ["packages/api"]
     report = review_repository(repository, "HEAD")
-    assert report["history_hotspots"][0]["path"] == "app.py"
-    assert report["history_hotspots"][0]["recent_commits"] == 1
-    assert "History-aware hotspots" in report_markdown(report)
-    assert "History-aware hotspots" in report_html(report)
+    assert report["schema_version"] == 2
+    assert "history_hotspots" not in report
+    assert "History-aware hotspots" not in report_markdown(report)
+    assert "History-aware hotspots" not in report_html(report)
 
 
 def test_scans_detect_modern_python_dependencies_and_package_manifests(tmp_path: Path) -> None:

@@ -32,6 +32,21 @@ class HistoryFeatures:
     missing_cochange: float
 
 
+@dataclass(frozen=True)
+class PRFeatures:
+    """The nine model inputs for one changed file."""
+
+    defect_density: float
+    recent_fix_count: int
+    churn_90d: float
+    distinct_authors_12m: int
+    author_prior_commits: int
+    lines_changed: float
+    missing_cochange: float
+    blast_radius: int | None
+    uncovered_added_lines: int | None
+
+
 def _validate_as_of(as_of: int) -> None:
     if as_of < 0:
         raise ValueError("as_of must be a non-negative Unix timestamp")
@@ -221,6 +236,72 @@ def uncovered_added_lines(value: int | None, *, as_of: int) -> int | None:
     """Return optional coverage evidence without substituting zero when unavailable."""
     _validate_as_of(as_of)
     return None if value is None else max(0, value)
+
+
+def importer_paths(
+    connection: sqlite3.Connection, path: str, *, as_of: int, max_depth: int = 2
+) -> list[str] | None:
+    """Return unique point-in-time importers through ``max_depth`` hops."""
+    _validate_as_of(as_of)
+    if max_depth < 1:
+        raise ValueError("max_depth must be positive")
+    table = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'imports'"
+    ).fetchone()
+    columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(imports)").fetchall()}
+    if table is None or "landed_at" not in columns:
+        return None
+    seen = {path}
+    frontier = {path}
+    importers: set[str] = set()
+    for _depth in range(max_depth):
+        if not frontier:
+            break
+        placeholders = ",".join("?" for _item in frontier)
+        rows = connection.execute(
+            "SELECT DISTINCT i.path FROM imports i "
+            "WHERE i.source_commit = ("
+            "  SELECT f.commit_sha FROM file_changes f "
+            "  JOIN commits c ON c.sha = f.commit_sha "
+            "  WHERE f.path = i.path AND c.landed_at < ? "
+            "  ORDER BY c.landed_at DESC, c.sha DESC LIMIT 1"
+            ") "
+            f"AND i.imported_path IN ({placeholders}) AND i.landed_at < ?",
+            (as_of, *sorted(frontier), as_of),
+        )
+        next_frontier = {str(row[0]) for row in rows}.difference(seen)
+        importers.update(next_frontier)
+        seen.update(next_frontier)
+        frontier = next_frontier
+    return sorted(importers)
+
+
+def pr_features(
+    connection: sqlite3.Connection,
+    path: str,
+    author_email: str,
+    changed_paths: set[str],
+    additions: int,
+    deletions: int,
+    *,
+    as_of: int,
+    uncovered: int | None = None,
+    graph_enabled: bool = True,
+) -> PRFeatures:
+    """Compute all model features for a changed file at an explicit landing boundary."""
+    history = history_features(connection, path, author_email, changed_paths, as_of=as_of)
+    importers = importer_paths(connection, path, as_of=as_of) if graph_enabled else None
+    return PRFeatures(
+        defect_density=history.defect_density,
+        recent_fix_count=history.recent_fix_count,
+        churn_90d=history.churn_90d,
+        distinct_authors_12m=history.distinct_authors_12m,
+        author_prior_commits=history.author_prior_commits,
+        lines_changed=log_lines_changed(additions, deletions, as_of=as_of),
+        missing_cochange=history.missing_cochange,
+        blast_radius=blast_radius(None if importers is None else len(importers), as_of=as_of),
+        uncovered_added_lines=uncovered_added_lines(uncovered, as_of=as_of),
+    )
 
 
 def history_features(

@@ -77,7 +77,7 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
             lines += [
                 f"### {index}. {label}",
                 "",
-                f"{item['lines']} lines · touched in {item['recent_commits']} analyzed target-history commits",
+                f"Risk **{item['risk']:.2f}** · {item['calibration']} calibration",
                 "",
             ]
             if item["findings"]:
@@ -85,14 +85,10 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
                     f"- **{finding['status']} / {finding['rule']}**: {text(finding['message'])}"
                     for finding in item["findings"]
                 ]
-            else:
-                lines.append(
-                    "- Inspect the changed behavior and its tests; no configured warning was triggered."
-                )
-            for related in item["related_files"]:
-                lines.append(
-                    f"- Check interactions with {code(related['path'])} ({related['cochanges']} observed co-changes)."
-                )
+            lines += [
+                f"- **{text(evidence['kind'])} ({evidence['weight']:+.3f})**: {text(evidence['text'])}"
+                for evidence in item["evidence"]
+            ]
             lines.append("")
         if not report["checklist"]:
             lines += ["No changed source files in the selected scope.", ""]
@@ -107,17 +103,7 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
             ]
         else:
             lines += ["Coverage: not supplied; test-file counts are not coverage.", ""]
-        lines += [
-            "### History-aware hotspots",
-            "",
-            "Ranked by file lines × observed target-history commits (an attention heuristic).",
-            "",
-        ]
-        lines += [
-            f"- {code(item['path'])}: {item['lines']} lines × {item['recent_commits']} commits"
-            for item in report.get("history_hotspots", [])
-        ]
-        lines += ["", "### Package summary", ""]
+        lines += ["### Package summary", ""]
         lines += [
             f"- {code(item['package'])}: {item['source_files']} source files, {item['changed_source_files']} changed, {item['new_warnings']} new warnings"
             for item in report.get("package_summary", [])
@@ -154,11 +140,11 @@ def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
                 for finding in item["findings"]
             )
             details += "".join(
-                f"<li>Review interactions with <code>{text(other['path'])}</code> ({other['cochanges']} co-changes)</li>"
-                for other in item["related_files"]
+                f"<li><b>{text(evidence['kind'])} ({evidence['weight']:+.3f})</b>: {text(evidence['text'])}</li>"
+                for evidence in item["evidence"]
             )
             cards.append(
-                f'<article class="item"><h2>{label}</h2><p>{item["lines"]} lines · {item["recent_commits"]} target-history commits</p><ul>{details or "<li>No configured warning; review behavior and tests.</li>"}</ul></article>'
+                f'<article class="item"><h2>{label}</h2><p>Risk <b>{item["risk"]:.2f}</b> · {text(item["calibration"])} calibration</p><ul>{details}</ul></article>'
             )
         coverage = report["coverage"]
         if coverage["available"]:
@@ -170,13 +156,6 @@ def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
             cards.append(
                 '<article class="item"><h2>Coverage not supplied</h2><p>Test-file counts are not coverage.</p></article>'
             )
-        hotspots = "".join(
-            f"<li><code>{text(item['path'])}</code>: {item['lines']} lines × {item['recent_commits']} target-history commits</li>"
-            for item in report.get("history_hotspots", [])
-        )
-        cards.append(
-            f'<article class="item"><h2>History-aware hotspots</h2><p>Ranked by lines × observed commits; review heuristics, not defect predictions.</p><ul>{hotspots}</ul></article>'
-        )
         table = "".join(
             f'<tr class="item"><td>{text(f["status"])}</td><td><code>{text(f["path"])}</code></td><td>{text(f["rule"])}</td><td>{text(f["message"])}</td></tr>'
             for f in report["findings"]

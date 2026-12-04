@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from devscope.graph.imports import graph_available, import_edges
 from devscope.index.git_reader import CommitInfo, FileChange, GitReader
 from devscope.index.store import IndexStore, cache_path
 from devscope.szz.blame import added_lines, parse_blame, removed_ranges
@@ -16,7 +17,7 @@ from devscope.szz.fix_detector import is_fix_message
 
 DEFAULT_SINCE = "3 years ago"
 DEFAULT_MAX_COMMITS = 5_000
-ENGINE_VERSION = 4
+ENGINE_VERSION = 5
 MAX_FIX_FILES = 50
 MAX_FIX_LINES = 5_000
 
@@ -116,7 +117,12 @@ class RepositoryIndexer:
         with IndexStore(self.path) as store:
             previous_head = store.get_meta("head")
             stored_engine_version = store.get_meta("engine_version")
-            needs_rebuild = rebuild or stored_engine_version != str(ENGINE_VERSION)
+            graph_state = "1" if graph_available() else "0"
+            needs_rebuild = (
+                rebuild
+                or stored_engine_version != str(ENGINE_VERSION)
+                or store.get_meta("graph_enabled") != graph_state
+            )
             if previous_head and not self.git.is_ancestor(previous_head, head):
                 needs_rebuild = True
             existing = {str(row[0]) for row in store.rows("SELECT sha FROM commits")}
@@ -136,11 +142,13 @@ class RepositoryIndexer:
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)
+                self._index_imports(store, pending)
                 self._flush_szz(store)
                 self._rebuild_cochange(store)
                 store.set_meta("head", head)
                 store.set_meta("settings", settings)
                 store.set_meta("engine_version", str(ENGINE_VERSION))
+                store.set_meta("graph_enabled", graph_state)
                 store.connection.commit()
             except Exception:
                 store.connection.rollback()
@@ -245,6 +253,26 @@ class RepositoryIndexer:
                 for (intro_sha, fix_sha, path, intro_path, fix_ts), lines in grouped.items()
             ),
         )
+
+    def _index_imports(self, store: IndexStore, pending: list[str]) -> None:
+        """Store optional syntax-tree imports for the source snapshot of each commit."""
+        if not pending or not graph_available():
+            return
+        known_paths = {
+            str(row[0])
+            for row in store.rows("SELECT DISTINCT path FROM file_changes WHERE is_source = 1")
+        }
+        for sha in pending:
+            landed_at = self._landed_at[sha]
+            for change in self._changes.get(sha, []):
+                if not is_source_path(change.path):
+                    continue
+                source = "\n".join(self.git.text(sha, change.path))
+                edges = import_edges(change.path, source, known_paths)
+                store.connection.executemany(
+                    "INSERT OR IGNORE INTO imports VALUES (?, ?, ?, ?)",
+                    ((change.path, target, sha, landed_at) for target in edges),
+                )
 
     @staticmethod
     def _rebuild_cochange(store: IndexStore) -> None:

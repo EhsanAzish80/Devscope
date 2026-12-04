@@ -6,12 +6,10 @@ from devscope.models import RiskHotspot
 
 
 class HotspotDetector:
-    """Detects code hotspots using LOC, depth, and test proximity."""
+    """Legacy size-only hotspot detector used outside PR risk ranking."""
 
     # Risk scoring weights
-    WEIGHT_LOC = 0.4
-    WEIGHT_DEPTH = 0.3
-    WEIGHT_NO_TESTS = 0.3
+    WEIGHT_LOC = 1.0
 
     # Thresholds
     HIGH_LOC_THRESHOLD = 500
@@ -143,6 +141,7 @@ class HotspotDetector:
         Returns:
             Risk score (0-100)
         """
+        del depth, has_nearby_tests
         # LOC component (0-100)
         if loc > self.HIGH_LOC_THRESHOLD:
             loc_score = 100.0
@@ -153,18 +152,7 @@ class HotspotDetector:
         else:
             loc_score = loc * 50 / self.MEDIUM_LOC_THRESHOLD
 
-        # Depth component (0-100)
-        depth_score = float(min(100, (depth / self.HIGH_DEPTH_THRESHOLD) * 100))
-
-        # Test proximity component (0 or 100)
-        test_score = 0 if has_nearby_tests else 100
-
-        # Weighted combination
-        risk_score = (
-            self.WEIGHT_LOC * loc_score
-            + self.WEIGHT_DEPTH * depth_score
-            + self.WEIGHT_NO_TESTS * test_score
-        )
+        risk_score = self.WEIGHT_LOC * loc_score
 
         return round(risk_score, 1)
 
