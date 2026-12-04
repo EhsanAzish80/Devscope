@@ -16,7 +16,7 @@ from devscope.szz.fix_detector import is_fix_message
 
 DEFAULT_SINCE = "3 years ago"
 DEFAULT_MAX_COMMITS = 5_000
-ENGINE_VERSION = 2
+ENGINE_VERSION = 3
 MAX_FIX_FILES = 50
 MAX_FIX_LINES = 5_000
 

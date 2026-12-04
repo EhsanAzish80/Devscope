@@ -13,6 +13,7 @@ from click.testing import CliRunner
 from devscope.cli import cli
 from devscope.index.git_reader import GitError, GitReader
 from devscope.index.incremental import ENGINE_VERSION, RepositoryIndexer
+from devscope.risk.features import cochange_partners, defect_density
 from devscope.szz.filters import is_ignored_line, is_test_path
 from devscope.szz.fix_detector import is_fix_message
 
@@ -255,6 +256,9 @@ def test_mass_change_intro_commit_is_excluded(tmp_path: Path, monkeypatch: Any) 
 
     result = RepositoryIndexer(repo, max_workers=1).build()
     assert result.bug_intro_rows == 0
+    as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD"))
+    with sqlite3.connect(result.path) as database:
+        assert defect_density(database, "module_0.py", as_of=as_of) == 0.0
 
 
 def test_renamed_and_fixed_file_keeps_precise_hunk(tmp_path: Path, monkeypatch: Any) -> None:
@@ -312,9 +316,12 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
     (repo / "alpha.py").write_text("VALUE = 3\n")
     commit(repo, "update alpha")
 
-    def snapshot(cache_name: str) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    def snapshot(
+        cache_name: str,
+    ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
         monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / cache_name))
         result = RepositoryIndexer(repo, max_commits=5, max_workers=1).build()
+        as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD"))
         with sqlite3.connect(result.path) as database:
             bug_rows = database.execute(
                 "SELECT intro_sha, fix_sha, path, intro_path, lines, intro_ts, fix_ts "
@@ -324,7 +331,11 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
                 "SELECT path, partner, support, confidence, last_sha "
                 "FROM cochange ORDER BY path, partner"
             ).fetchall()
-        return bug_rows, cochange_rows
+            risk_cochange_rows = [
+                (item.partner, item.support, item.confidence, item.last_sha)
+                for item in cochange_partners(database, "alpha.py", as_of=as_of)
+            ]
+        return bug_rows, cochange_rows, risk_cochange_rows
 
     incremental_cache = "incremental-cache"
     initial = snapshot(incremental_cache)
