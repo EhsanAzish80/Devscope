@@ -23,6 +23,8 @@ from devscope.formatters import (
     generate_json_summary,
     generate_markdown_summary,
 )
+from devscope.index import RepositoryIndexer
+from devscope.index.git_reader import GitError
 from devscope.models import (
     AnalysisResult,
     CIResult,
@@ -373,6 +375,33 @@ def print_ci_summary(result: AnalysisResult, ci_result: CIResult) -> None:
 def cli() -> None:
     """devscope - Code intelligence at a glance."""
     pass
+
+
+@cli.command(name="index")
+@click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path), default=".")
+@click.option("--rebuild", is_flag=True, help="Discard and safely rebuild the local history index")
+@click.option("--since", help="Git date expression for the history window (default: 3 years ago)")
+def index_command(path: Path, rebuild: bool, since: Optional[str]) -> None:
+    """Build the external Git-history and bug-introduction index."""
+    try:
+        indexer = RepositoryIndexer(path, since=since)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+            transient=True,
+        ) as progress:
+            progress.add_task("Indexing local Git history…", total=None)
+            result = indexer.build(rebuild=rebuild)
+    except (GitError, RuntimeError, OSError) as error:
+        raise click.ClickException(str(error)) from error
+
+    action = "Rebuilt" if result.rebuilt else "Updated"
+    console.print(f"[green]✓[/green] {action} history index at [dim]{result.path}[/dim]")
+    console.print(
+        f"  {result.total_commits:,} commits · {result.indexed_commits:,} new · "
+        f"{result.bug_intro_rows:,} bug-introduction records"
+    )
 
 
 @cli.command()
