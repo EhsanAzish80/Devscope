@@ -70,6 +70,7 @@ def build_evidence(
         "rank": rank,
         "calibration": scored.calibration,
         "evidence": [],
+        "mitigating": [],
         "context": {
             "ai_authored_lines": ai_authored_lines,
             "owners": owners(connection, path, as_of=as_of),
@@ -77,6 +78,7 @@ def build_evidence(
     }
     if scored.risk < 0.2:
         result["evidence"] = []
+        result["mitigating"] = []
         result["context"] = {}
         return result
     missing = [
@@ -98,13 +100,19 @@ def build_evidence(
             f"{features.recent_fix_count} bug fixes landed in the last 90 days",
             _refs(connection, path, "recent_fix_count", as_of),
         ),
-        "churn_90d": (f"{features.churn_90d:.1f} decayed lines changed in 90 days", []),
+        "churn_90d": (
+            f"~{round(features.churn_90d)} lines changed here in the last 90 days "
+            "(recent changes weighted higher)",
+            [],
+        ),
         "distinct_authors_12m": (
             f"{features.distinct_authors_12m} authors changed this file in 12 months",
             [],
         ),
         "author_prior_commits": (
-            f"Author has {features.author_prior_commits} prior commits to this file",
+            "Author's first change to this file"
+            if features.author_prior_commits == 0
+            else f"Author has {features.author_prior_commits} prior commits to this file",
             [],
         ),
         "lines_changed": (
@@ -138,7 +146,8 @@ def build_evidence(
         scored.contributions.items(), key=lambda item: (-abs(item[1]), item[0])
     ):
         value = getattr(features, name)
-        if value is None or abs(contribution) < 1e-12:
+        evidence_value = 1 if name == "author_prior_commits" and value == 0 else value
+        if evidence_value is None or evidence_value == 0 or abs(contribution) < 1e-12:
             continue
         sentence, refs = texts[name]
         item: dict[str, Any] = {
@@ -148,5 +157,6 @@ def build_evidence(
         }
         if refs:
             item["refs"] = refs
-        result["evidence"].append(item)
+        key = "evidence" if contribution > 0 else "mitigating"
+        result[key].append(item)
     return result

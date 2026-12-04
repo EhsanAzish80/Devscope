@@ -152,6 +152,15 @@ def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
                 f"<li><b>{text(evidence['kind'])} ({evidence['weight']:+.3f})</b>: {text(evidence['text'])}</li>"
                 for evidence in item["evidence"]
             )
+            mitigating = "".join(
+                f"<li><b>{text(factor['kind'])} ({factor['weight']:+.3f})</b>: {text(factor['text'])}</li>"
+                for factor in item.get("mitigating", [])
+            )
+            if mitigating:
+                details += (
+                    "<li><details><summary>Mitigating factors</summary>"
+                    f"<ul>{mitigating}</ul></details></li>"
+                )
             cards.append(
                 f'<article class="item"><h2>{label}</h2><p>Risk <b>{item["risk"]:.2f}</b> · {text(item["calibration"])} calibration</p><ul>{details}</ul></article>'
             )

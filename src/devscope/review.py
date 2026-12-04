@@ -392,6 +392,7 @@ def review_repository(
                     "rank": risk_item["rank"],
                     "calibration": risk_item["calibration"],
                     "evidence": risk_item["evidence"],
+                    "mitigating": risk_item["mitigating"],
                     "context": risk_item["context"],
                     "recent_commits": 0,
                     "related_files": [],
@@ -438,7 +439,6 @@ def review_repository(
             "warnings": warnings,
             "notes": [
                 "Risk v2 uses the repository's point-in-time history before the target revision.",
-                "Test-file proximity is not measured coverage.",
                 "Policy and default baseline come from the target commit; renames are treated as remove/add.",
                 "Co-change evidence ignores commits touching more than 30 files.",
                 "Snapshots omit symlinks and submodules; tracked files remain visible despite ignore/archive attributes.",

@@ -16,6 +16,7 @@ import pytest
 from devscope.graph.imports import import_edges
 from devscope.index.incremental import RepositoryIndexer
 from devscope.index.store import IndexStore
+from devscope.reports import report_html, report_markdown
 from devscope.review import review_repository
 from devscope.risk.evidence import build_evidence, owners
 from devscope.risk.features import PRFeatures, importer_paths, pr_features
@@ -91,6 +92,14 @@ def test_golden_evidence_json_on_scripted_repo(tmp_path: Path, monkeypatch: Any)
     defect = next(item for item in actual[0]["evidence"] if item["kind"] == "defect_history")
     assert len(defect["refs"][0]) == 7
     assert actual[0]["context"]["ai_authored_lines"] == 2
+    assert all(item["weight"] > 0 for item in actual[0]["evidence"])
+    assert all(item["weight"] < 0 for item in actual[0]["mitigating"])
+    markdown = report_markdown(report)
+    html = report_html(report)
+    assert "Mitigating factors" not in markdown
+    assert "PR changes +2/−1 lines" not in markdown
+    assert "<summary>Mitigating factors</summary>" in html
+    assert "PR changes +2/−1 lines" in html
 
 
 def test_500_file_features_are_under_two_seconds(tmp_path: Path) -> None:
@@ -173,6 +182,33 @@ def test_defect_text_count_is_not_capped_with_refs(tmp_path: Path) -> None:
         )["evidence"][0]
         assert evidence["text"] == "12 bug fixes traced to this file in 12 months"
         assert len(evidence["refs"]) == 10
+
+
+def test_zero_valued_non_events_are_not_evidence(tmp_path: Path) -> None:
+    with IndexStore(tmp_path / "index.sqlite") as store:
+        features = PRFeatures(0.0, 0, 0.0, 0, 0, 0.0, 0.0, 0, 0)
+        scored = RiskScore(
+            0.8,
+            1.0,
+            "global",
+            {
+                "defect_density": 1.0,
+                "recent_fix_count": 1.0,
+                "missing_cochange": -1.0,
+                "author_prior_commits": 0.5,
+            },
+        )
+        result = build_evidence(
+            store.connection, "app.py", features, scored, {"app.py"}, as_of=100, rank=1
+        )
+        assert result["evidence"] == [
+            {
+                "kind": "first_touch",
+                "weight": 0.5,
+                "text": "Author's first change to this file",
+            }
+        ]
+        assert result["mitigating"] == []
 
 
 def test_global_score_is_monotonic_in_raw_score(tmp_path: Path) -> None:

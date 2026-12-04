@@ -85,7 +85,7 @@ def test_review_features_exclude_the_prs_own_commits(
     report = review_repository(root, base)
     evidence = report["risk_files"][0]["evidence"]
     first_touch = next(item for item in evidence if item["kind"] == "first_touch")
-    assert first_touch["text"] == "Author has 0 prior commits to this file"
+    assert first_touch["text"] == "Author's first change to this file"
     assert report["risk_files"][0]["context"]["owners"] == ["Test"]
 
 
