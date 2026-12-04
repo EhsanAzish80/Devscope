@@ -410,6 +410,31 @@ def test_single_commit_incremental_git_calls_do_not_scale_with_existing_merges(
     assert call_counts == [6, 6]
 
 
+def test_target_ref_does_not_rebuild_when_switching_feature_branches(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    repo = repository(tmp_path)
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
+    (repo / "base.py").write_text("BASE = 1\n")
+    commit(repo, "base")
+    base_branch = git(repo, "branch", "--show-current")
+
+    git(repo, "switch", "-c", "feature-one")
+    (repo / "one.py").write_text("ONE = 1\n")
+    commit(repo, "feature one")
+    first = RepositoryIndexer(repo, ref=base_branch, max_workers=1).build()
+
+    git(repo, "switch", base_branch)
+    git(repo, "switch", "-c", "feature-two")
+    (repo / "two.py").write_text("TWO = 2\n")
+    commit(repo, "feature two")
+    second = RepositoryIndexer(repo, ref=base_branch, max_workers=1).build()
+
+    assert first.total_commits == second.total_commits == 1
+    assert second.indexed_commits == 0
+    assert not second.rebuilt
+
+
 def test_promisor_remote_failure_suggests_full_clone(tmp_path: Path, monkeypatch: Any) -> None:
     class FailedCommand:
         returncode = 128

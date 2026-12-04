@@ -327,13 +327,18 @@ def review_repository(
             )
         stats = changed_stats(repo, branch_point, head_sha)
         ai_lines = ai_provenance(repo, branch_point, head_sha)
-        as_of = int(_git(repo, "show", "-s", "--format=%ct", target).decode().strip()) + 1
         author_email = _git(repo, "show", "-s", "--format=%aE", head_sha).decode().strip()
-        indexed = RepositoryIndexer(repo).build()
+        indexed = RepositoryIndexer(repo, ref=target).build()
         ranked: list[tuple[str, Any, Any]] = []
         changed_set = set(changed)
         with sqlite3.connect(indexed.path) as database:
-            model = RiskModel(database, as_of=as_of)
+            landed = database.execute(
+                "SELECT landed_at FROM commits WHERE sha = ?", (target,)
+            ).fetchone()
+            if landed is None:
+                raise ValueError("Target revision is outside the indexed history window")
+            as_of = int(landed[0]) + 1
+            model = RiskModel()
             for path in changed:
                 if path not in head_files:
                     continue
@@ -365,6 +370,8 @@ def review_repository(
                     as_of=as_of,
                     rank=rank,
                     ai_authored_lines=ai_lines.get(path, 0),
+                    additions=stats.get(path, (0, 0))[0],
+                    deletions=stats.get(path, (0, 0))[1],
                 )
                 for rank, (path, features, scored) in enumerate(ranked, 1)
             ]
@@ -422,6 +429,7 @@ def review_repository(
             "packages": config.packages,
             "package_summary": package_summary,
             "risk_files": risk_files,
+            "model": {"fitted": model.fitted},
             "changed_source_files": len(checklist),
             "checklist": checklist[: config.checklist_limit],
             "findings": findings,

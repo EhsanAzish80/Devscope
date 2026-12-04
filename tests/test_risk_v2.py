@@ -7,6 +7,7 @@ import os
 import sqlite3
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,8 +17,9 @@ from devscope.graph.imports import import_edges
 from devscope.index.incremental import RepositoryIndexer
 from devscope.index.store import IndexStore
 from devscope.review import review_repository
-from devscope.risk.features import importer_paths, pr_features
-from devscope.risk.model import RiskModel, score
+from devscope.risk.evidence import build_evidence, owners
+from devscope.risk.features import PRFeatures, importer_paths, pr_features
+from devscope.risk.model import RiskModel, RiskScore, score
 
 
 def git(
@@ -93,7 +95,7 @@ def test_golden_evidence_json_on_scripted_repo(tmp_path: Path, monkeypatch: Any)
 
 def test_500_file_features_are_under_two_seconds(tmp_path: Path) -> None:
     with IndexStore(tmp_path / "index.sqlite") as store:
-        model = RiskModel(store.connection, as_of=1_800_000_000)
+        model = RiskModel()
         started = time.perf_counter()
         for number in range(500):
             features = pr_features(
@@ -128,20 +130,33 @@ def test_importers_are_point_in_time_and_depth_two(tmp_path: Path) -> None:
         assert importer_paths(database, "core.py", as_of=31) == ["api.py", "web.py"]
 
 
-def test_repo_platt_calibration_starts_at_thirty_landed_fixes(tmp_path: Path) -> None:
+def test_owners_use_names_except_for_github_noreply_logins(tmp_path: Path) -> None:
     with IndexStore(tmp_path / "index.sqlite") as store:
         database = store.connection
-        features = pr_features(
-            database,
-            "app.py",
-            "author@example.com",
-            {"app.py"},
-            5,
-            1,
-            as_of=100,
-            graph_enabled=False,
+        identities = (
+            ("a", "Alice Smith", "alice@example.com"),
+            ("b", "Ignored", "123+octocat@users.noreply.github.com"),
+            ("c", "Ignored Too", "hubot@users.noreply.github.com"),
         )
-        for number in range(30):
+        for number, (sha, name, email) in enumerate(identities, 1):
+            database.execute(
+                "INSERT INTO commits VALUES (?, 0, ?, ?, ?, ?, '', 0, 0, 1, 1, 0, '[]')",
+                (sha, number, number, name, email),
+            )
+            database.execute(
+                "INSERT INTO file_changes VALUES (?, 'app.py', NULL, 1, 0, 1, 0)", (sha,)
+            )
+        assert owners(database, "app.py", as_of=10) == [
+            "Alice Smith",
+            "@octocat",
+            "@hubot",
+        ]
+
+
+def test_defect_text_count_is_not_capped_with_refs(tmp_path: Path) -> None:
+    with IndexStore(tmp_path / "index.sqlite") as store:
+        database = store.connection
+        for number in range(12):
             sha = f"{number:040x}"
             database.execute(
                 "INSERT INTO commits VALUES (?, 0, ?, ?, 'A', 'a@x', '', 1, 0, 1, 1, 1, '[]')",
@@ -151,13 +166,33 @@ def test_repo_platt_calibration_starts_at_thirty_landed_fixes(tmp_path: Path) ->
                 "INSERT INTO bug_intro VALUES (?, ?, 'app.py', 'app.py', '[1]', 0, ?)",
                 (f"intro-{number}", sha, number + 1),
             )
-        database.execute("DELETE FROM bug_intro WHERE fix_sha = ?", (f"{29:040x}",))
-        assert score(features, database, as_of=100).calibration == "global"
-        database.execute(
-            "INSERT INTO bug_intro VALUES (?, ?, 'app.py', 'app.py', '[1]', 0, 30)",
-            ("intro-29", f"{29:040x}"),
+        features = PRFeatures(1.0, 0, 0.0, 0, 0, 0.0, 0.0, None, None)
+        scored = RiskScore(0.8, 1.0, "global", {"defect_density": 1.0})
+        evidence = build_evidence(
+            database, "app.py", features, scored, {"app.py"}, as_of=100, rank=1
+        )["evidence"][0]
+        assert evidence["text"] == "12 bug fixes traced to this file in 12 months"
+        assert len(evidence["refs"]) == 10
+
+
+def test_global_score_is_monotonic_in_raw_score(tmp_path: Path) -> None:
+    with IndexStore(tmp_path / "index.sqlite") as store:
+        assert not RiskModel().fitted
+        features = pr_features(
+            store.connection,
+            "app.py",
+            "author@example.com",
+            {"app.py"},
+            5,
+            1,
+            as_of=100,
+            graph_enabled=False,
         )
-        assert score(features, database, as_of=100).calibration == "repo"
+        lower = score(features)
+        higher = score(replace(features, lines_changed=features.lines_changed + 2.0))
+        assert lower.calibration == higher.calibration == "global"
+        assert lower.raw < higher.raw
+        assert lower.risk < higher.risk
 
 
 def test_import_graph_incremental_matches_cold_and_respects_as_of(

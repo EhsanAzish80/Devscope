@@ -1,4 +1,5 @@
 {
+  "fitted": false,
   "intercept": 0.0,
   "weights": {
     "defect_density": 1.1,
@@ -21,6 +22,5 @@
     "missing_cochange": {"mean": 0.1, "scale": 0.4},
     "blast_radius": {"mean": 2.0, "scale": 6.0},
     "uncovered_added_lines": {"mean": 1.0, "scale": 5.0}
-  },
-  "platt": {"a": 1.0, "b": 0.0}
+  }
 }

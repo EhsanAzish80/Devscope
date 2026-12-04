@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from typing import Any
 
@@ -26,16 +27,27 @@ def _refs(connection: sqlite3.Connection, path: str, kind: str, as_of: int) -> l
 
 
 def owners(connection: sqlite3.Connection, path: str, *, as_of: int) -> list[str]:
-    return [
-        "@" + str(row[0]).strip().replace(" ", "-").lower()
-        for row in connection.execute(
-            "SELECT c.author_name, COUNT(*) AS total FROM file_changes f "
-            "JOIN commits c ON c.sha = f.commit_sha "
-            "WHERE f.path = ? AND c.landed_at < ? GROUP BY c.author_email "
-            "ORDER BY total DESC, c.author_name LIMIT 3",
-            (path, as_of),
-        )
-    ]
+    result: list[str] = []
+    for name, email, _total in connection.execute(
+        "SELECT c.author_name, c.author_email, COUNT(*) AS total FROM file_changes f "
+        "JOIN commits c ON c.sha = f.commit_sha "
+        "WHERE f.path = ? AND c.landed_at < ? GROUP BY c.author_email "
+        "ORDER BY total DESC, c.author_name LIMIT 3",
+        (path, as_of),
+    ):
+        match = re.fullmatch(r"(?:[^+@]+\+)?([^@]+)@users\.noreply\.github\.com", str(email), re.I)
+        result.append(f"@{match.group(1)}" if match else str(name))
+    return result
+
+
+def _defect_count(connection: sqlite3.Connection, path: str, as_of: int) -> int:
+    row = connection.execute(
+        "SELECT COUNT(DISTINCT b.fix_sha) FROM bug_intro b "
+        "JOIN commits c ON c.sha = b.fix_sha "
+        "WHERE b.path = ? AND c.landed_at >= ? AND c.landed_at < ?",
+        (path, as_of - 365 * DAY_SECONDS, as_of),
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 def build_evidence(
@@ -48,6 +60,8 @@ def build_evidence(
     as_of: int,
     rank: int,
     ai_authored_lines: int = 0,
+    additions: int = 0,
+    deletions: int = 0,
 ) -> dict[str, Any]:
     """Build the spec evidence object; low-risk files deliberately show score only."""
     result: dict[str, Any] = {
@@ -74,9 +88,10 @@ def build_evidence(
     ]
     importers = importer_paths(connection, path, as_of=as_of)
     defect_refs = _refs(connection, path, "defect_density", as_of)
+    defect_count = _defect_count(connection, path, as_of)
     texts: dict[str, tuple[str, list[str]]] = {
         "defect_density": (
-            f"{len(defect_refs)} bug fixes traced to this file in 12 months",
+            f"{defect_count} bug fixes traced to this file in 12 months",
             defect_refs,
         ),
         "recent_fix_count": (
@@ -93,7 +108,7 @@ def build_evidence(
             [],
         ),
         "lines_changed": (
-            f"PR changes {round(features.lines_changed, 2)} log-scaled lines in this file",
+            f"PR changes +{additions}/−{deletions} lines in this file",
             [path],
         ),
         "missing_cochange": (

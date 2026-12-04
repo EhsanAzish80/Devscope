@@ -1,10 +1,9 @@
-"""Small, inspectable logistic risk model with optional repository calibration."""
+"""Small, inspectable logistic risk model with global placeholder weights."""
 
 from __future__ import annotations
 
 import json
 import math
-import sqlite3
 from dataclasses import asdict, dataclass
 from importlib.resources import files
 from typing import Any, cast
@@ -15,18 +14,17 @@ from devscope.risk.features import PRFeatures
 @dataclass(frozen=True)
 class RiskScore:
     risk: float
+    raw: float
     calibration: str
     contributions: dict[str, float]
 
 
 class RiskModel:
-    """A loaded model and one point-in-time repository calibration."""
+    """A loaded global model; P3 will fit and calibrate its weights."""
 
-    def __init__(self, connection: sqlite3.Connection, *, as_of: int) -> None:
-        self.connection = connection
-        self.as_of = as_of
+    def __init__(self) -> None:
         self.config = load_weights()
-        self.fitted = _repo_platt(connection, as_of)
+        self.fitted = bool(self.config["fitted"])
 
     def score(self, features: PRFeatures) -> RiskScore:
         values = asdict(features)
@@ -38,12 +36,7 @@ class RiskModel:
             stats = self.config["standardization"][name]
             contributions[name] = float(weight) * (float(value) - stats["mean"]) / stats["scale"]
         raw = float(self.config["intercept"]) + sum(contributions.values())
-        calibration = "repo" if self.fitted is not None else "global"
-        a, b = self.fitted or (
-            float(self.config["platt"]["a"]),
-            float(self.config["platt"]["b"]),
-        )
-        return RiskScore(round(_sigmoid(a * raw + b), 6), calibration, contributions)
+        return RiskScore(round(_sigmoid(raw), 6), raw, "global", contributions)
 
 
 def _sigmoid(value: float) -> float:
@@ -60,42 +53,6 @@ def load_weights() -> dict[str, Any]:
     )
 
 
-def _repo_platt(connection: sqlite3.Connection, as_of: int) -> tuple[float, float] | None:
-    fixes = int(
-        connection.execute(
-            "SELECT COUNT(DISTINCT b.fix_sha) FROM bug_intro b "
-            "JOIN commits c ON c.sha = b.fix_sha WHERE c.landed_at < ?",
-            (as_of,),
-        ).fetchone()[0]
-    )
-    if fixes < 30:
-        return None
-    rows = connection.execute(
-        "SELECT additions + deletions, "
-        "CASE WHEN sha IN (SELECT DISTINCT fix_sha FROM bug_intro) THEN 1 ELSE 0 END "
-        "FROM commits WHERE landed_at < ? ORDER BY landed_at",
-        (as_of,),
-    ).fetchall()
-    a, b = 1.0, 0.0
-    for _step in range(20):
-        gaa = gab = gbb = ga = gb = 0.0
-        for raw, label in rows:
-            x, y = math.log1p(float(raw)), int(label)
-            p = _sigmoid(a * x + b)
-            variance = max(p * (1.0 - p), 1e-8)
-            ga += (p - y) * x
-            gb += p - y
-            gaa += variance * x * x
-            gab += variance * x
-            gbb += variance
-        determinant = gaa * gbb - gab * gab
-        if abs(determinant) < 1e-12:
-            break
-        a -= (gbb * ga - gab * gb) / determinant
-        b -= (-gab * ga + gaa * gb) / determinant
-    return max(-4.0, min(4.0, a)), max(-8.0, min(8.0, b))
-
-
-def score(features: PRFeatures, connection: sqlite3.Connection, *, as_of: int) -> RiskScore:
+def score(features: PRFeatures) -> RiskScore:
     """Compatibility wrapper for scoring one file."""
-    return RiskModel(connection, as_of=as_of).score(features)
+    return RiskModel().score(features)

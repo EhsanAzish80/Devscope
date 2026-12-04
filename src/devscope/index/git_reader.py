@@ -85,9 +85,9 @@ class GitReader:
             raise GitError(detail)
         return completed.stdout
 
-    def head(self) -> str:
-        """Return the current commit."""
-        return self.run(self.root, "rev-parse", "--verify", "HEAD").strip()
+    def head(self, ref: str = "HEAD") -> str:
+        """Resolve a commit ref without assuming the working tree branch."""
+        return self.run(self.root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
 
     def is_ancestor(self, older: str, newer: str) -> bool:
         """Return whether older is reachable from newer."""
@@ -97,12 +97,12 @@ class GitReader:
             return False
         return True
 
-    def revisions(self, *, since: Optional[str], max_count: int) -> list[str]:
+    def revisions(self, *, since: Optional[str], max_count: int, ref: str = "HEAD") -> list[str]:
         """Return the selected history oldest first."""
         args = ["rev-list", "--topo-order", f"--max-count={max_count}"]
         if since:
             args.append(f"--since={since}")
-        args.append("HEAD")
+        args.append(ref)
         return list(reversed(self.run(self.root, *args).splitlines()))
 
     def commit_info(self, sha: str) -> CommitInfo:
@@ -162,14 +162,14 @@ class GitReader:
         return result
 
     def landed_at_pending(
-        self, pending: Sequence[str], infos: dict[str, CommitInfo]
+        self, pending: Sequence[str], infos: dict[str, CommitInfo], ref: str = "HEAD"
     ) -> dict[str, int]:
         """Map only newly indexed commits to their first-parent landing timestamps."""
         selected = set(pending)
         if not selected:
             return {}
         first_parent_rows = self.run(
-            self.root, "rev-list", "--first-parent", "--parents", "HEAD"
+            self.root, "rev-list", "--first-parent", "--parents", ref
         ).splitlines()
         first_parent = [row.split()[0] for row in first_parent_rows]
         parents_by_sha: dict[str, tuple[str, ...]] = {}

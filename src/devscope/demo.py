@@ -38,6 +38,7 @@ def demo_report() -> dict[str, Any]:
         "history": {"commits_analyzed": 40, "limit": 200, "revision": "1" * 40},
         "packages": [],
         "package_summary": [],
+        "model": {"fitted": False},
         "changed_source_files": 2,
         "checklist": [
             {

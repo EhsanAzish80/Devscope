@@ -97,11 +97,13 @@ class RepositoryIndexer:
         since: Optional[str] = None,
         max_commits: int = DEFAULT_MAX_COMMITS,
         max_workers: Optional[int] = None,
+        ref: str = "HEAD",
     ) -> None:
         self.git = GitReader(path)
         self.since = since or DEFAULT_SINCE
         self.max_commits = max_commits
         self.max_workers = max_workers or min(8, os.cpu_count() or 1)
+        self.ref = ref
         self.path = cache_path(self.git.common_dir)
         self._commit_infos: dict[str, CommitInfo] = {}
         self._changes: dict[str, list[FileChange]] = {}
@@ -109,8 +111,8 @@ class RepositoryIndexer:
         self._szz_jobs: list[_SzzJob] = []
 
     def build(self, *, rebuild: bool = False) -> IndexResult:
-        head = self.git.head()
-        revisions = self.git.revisions(since=self.since, max_count=self.max_commits)
+        head = self.git.head(self.ref)
+        revisions = self.git.revisions(since=self.since, max_count=self.max_commits, ref=self.ref)
         settings = json.dumps(
             {"since": self.since, "max_commits": self.max_commits}, sort_keys=True
         )
@@ -138,7 +140,7 @@ class RepositoryIndexer:
                 pending = [revision for revision in revisions if revision not in existing]
                 self._commit_infos = self.git.commit_infos(pending)
                 self._changes = self.git.changes_many(pending)
-                self._landed_at = self.git.landed_at_pending(pending, self._commit_infos)
+                self._landed_at = self.git.landed_at_pending(pending, self._commit_infos, self.ref)
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)

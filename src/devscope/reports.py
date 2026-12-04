@@ -66,6 +66,10 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
             "",
             f"Merge base `{report['base_commit']}` → head `{report['head_commit']}`",
             "",
+            "**uncalibrated weights**"
+            if not report.get("model", {}).get("fitted", False)
+            else "**fitted weights**",
+            "",
             f"**{report['new_warnings']} new warnings** · {report['changed_source_files']} changed source files · {report['history']['commits_analyzed']} target-history commits analyzed",
             "",
         ]
@@ -129,7 +133,12 @@ def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
         title = "Demo · " + title
     cards = []
     if report["kind"] == "review":
-        subtitle = f"{report['new_warnings']} new warnings · {report['changed_source_files']} changed source files"
+        weight_status = (
+            "fitted weights"
+            if report.get("model", {}).get("fitted", False)
+            else "uncalibrated weights"
+        )
+        subtitle = f"{report['new_warnings']} new warnings · {report['changed_source_files']} changed source files · {weight_status}"
         for item in report["checklist"]:
             link = source_link(repo_url, report["head_commit"], item["path"], item["line"])
             label = text(item["path"])
