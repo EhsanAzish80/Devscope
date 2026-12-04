@@ -1,7 +1,7 @@
 [project]
 name = "devscope"
 version = "0.3.0"
-description = "A zero-config tool that analyzes any codebase and outputs beautiful terminal reports with core repository intelligence"
+description = "Local PR review guidance, repository onboarding, coverage evidence and offline reports"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [

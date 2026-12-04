@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.3.0 — in development
+## 0.3.0 — 2026-12-04
 
+- Guided `devscope demo` with labelled synthetic data, no Git or repository required.
+- Use-case quick starts, real screenshots and a downloadable offline sample.
 - Changed-file review checklists with source links and bounded target-history evidence.
 - History-aware hotspot ranking and co-change suggestions.
 - Opt-in new-warning gates and target-branch baselines/configuration.

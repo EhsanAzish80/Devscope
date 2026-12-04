@@ -129,11 +129,18 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
         ] or ["None."]
     lines += ["", "### Interpretation", ""]
     lines += [f"- {text(note)}" for note in report.get("notes", []) + report.get("warnings", [])]
+    if report.get("demo"):
+        lines = [
+            "> **Demo — synthetic data.** No repository was scanned and no tests were executed.",
+            "",
+        ] + lines
     return "\n".join(lines)
 
 
 def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
     title = "PR review" if report["kind"] == "review" else "Repository onboarding"
+    if report.get("demo"):
+        title = "Demo · " + title
     cards = []
     if report["kind"] == "review":
         subtitle = f"{report['new_warnings']} new warnings · {report['changed_source_files']} changed source files"
@@ -199,5 +206,5 @@ def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Devscope · {title}</title>
 <style>body{{margin:0;background:#f4f7fb;color:#172338;font:16px/1.6 system-ui,sans-serif}}header{{background:#142a40;color:white;padding:36px max(24px,calc((100vw - 1080px)/2))}}header span{{color:#8fe2cd}}h1{{margin:.3em 0}}main{{max-width:1080px;margin:auto;padding:24px}}article,details{{background:white;border:1px solid #dce4ed;border-radius:12px;padding:20px;margin:16px 0}}h2{{font-size:19px;overflow-wrap:anywhere}}input{{font:inherit;padding:12px;width:min(90%,500px);border:1px solid #aab9c8;border-radius:8px}}a{{color:#086f74}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}}table{{width:100%;border-collapse:collapse;background:white}}th,td{{text-align:left;border-bottom:1px solid #dce4ed;padding:12px;overflow-wrap:anywhere}}code{{overflow-wrap:anywhere}}[hidden]{{display:none}}@media(max-width:600px){{table{{font-size:12px}}th,td{{padding:5px}}}}</style></head>
-<body><header><span>DEVSCOPE / LOCAL REPORT</span><h1>{title}</h1><p>{subtitle}</p></header><main><label for="filter">Filter files and evidence</label><br><input id="filter" type="search" placeholder="Search this report…">{body}<h2>Interpretation</h2><ul>{notes}</ul><details><summary>Complete report data, including coverage and revision provenance</summary><pre>{data}</pre></details></main>
+<body><header><span>{"DEVSCOPE / SYNTHETIC DEMO" if report.get("demo") else "DEVSCOPE / LOCAL REPORT"}</span><h1>{title}</h1><p>{subtitle}</p></header><main><label for="filter">Filter files and evidence</label><br><input id="filter" type="search" placeholder="Search this report…">{body}<h2>Interpretation</h2><ul>{notes}</ul><details><summary>Complete report data, including coverage and revision provenance</summary><pre>{data}</pre></details></main>
 <script>document.getElementById('filter').addEventListener('input',function(){{const q=this.value.toLowerCase();document.querySelectorAll('.item').forEach(el=>{{el.hidden=!el.textContent.toLowerCase().includes(q)}})}});</script></body></html>"""
