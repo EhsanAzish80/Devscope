@@ -102,6 +102,7 @@ class RepositoryIndexer:
         self.max_workers = max_workers or min(8, os.cpu_count() or 1)
         self.path = cache_path(self.git.common_dir)
         self._commit_infos: dict[str, CommitInfo] = {}
+        self._changes: dict[str, list[FileChange]] = {}
         self._szz_jobs: list[_SzzJob] = []
 
     def build(self, *, rebuild: bool = False) -> IndexResult:
@@ -127,6 +128,7 @@ class RepositoryIndexer:
                     existing.difference_update(stale)
                 pending = [revision for revision in revisions if revision not in existing]
                 self._commit_infos = self.git.commit_infos(pending)
+                self._changes = self.git.changes_many(pending)
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)
@@ -144,7 +146,7 @@ class RepositoryIndexer:
 
     def _index_commit(self, store: IndexStore, sha: str) -> None:
         info = self._commit_infos.get(sha) or self.git.commit_info(sha)
-        changes = self.git.changes(sha)
+        changes = self._changes[sha] if sha in self._changes else self.git.changes(sha)
         additions = sum(change.additions for change in changes)
         deletions = sum(change.deletions for change in changes)
         fix = is_fix_message(info.message)

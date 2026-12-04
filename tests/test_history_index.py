@@ -176,6 +176,10 @@ def test_batched_commit_metadata_preserves_multiline_messages(tmp_path: Path) ->
     indexer = RepositoryIndexer(repo)
     info = indexer.git.commit_infos([sha])[sha]
     assert info.message == "subject\n\nbody line"
+    changes = indexer.git.changes_many([sha])[sha]
+    assert [(change.path, change.additions, change.deletions) for change in changes] == [
+        ("main.py", 1, 0)
+    ]
 
 
 def test_blame_batches_ranges_and_uses_ignore_revs_file(tmp_path: Path, monkeypatch: Any) -> None:

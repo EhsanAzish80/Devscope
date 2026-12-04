@@ -167,6 +167,37 @@ class GitReader:
             "-z",
             sha,
         )
+        return self._parse_changes(raw)
+
+    def changes_many(self, revisions: Sequence[str]) -> dict[str, list[FileChange]]:
+        """Read rename-aware numstat for many commits in one Git process."""
+        if not revisions:
+            return {}
+        payload = self.run(
+            self.root,
+            "log",
+            "--no-walk=unsorted",
+            "--stdin",
+            "--root",
+            "-M",
+            "-z",
+            "--format=%x1e%H",
+            "--numstat",
+            input_text="\n".join(revisions),
+        )
+        result: dict[str, list[FileChange]] = {}
+        for record in payload.split("\x1e"):
+            if not record:
+                continue
+            sha, separator, raw = record.partition("\0")
+            if not separator:
+                raise GitError("Could not parse batched file changes")
+            result[sha] = self._parse_changes(raw.lstrip("\n"))
+        return result
+
+    @staticmethod
+    def _parse_changes(raw: str) -> list[FileChange]:
+        """Parse Git's NUL-delimited rename-aware numstat format."""
         parts = raw.split("\0")
         result: list[FileChange] = []
         index = 0
