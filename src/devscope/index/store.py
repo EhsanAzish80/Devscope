@@ -9,7 +9,7 @@ from typing import Optional
 
 from platformdirs import user_cache_path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def cache_path(common_git_dir: Path) -> Path:
@@ -48,7 +48,8 @@ class IndexStore:
                 """
                 CREATE TABLE commits (
                     sha TEXT PRIMARY KEY, authored_at INTEGER NOT NULL,
-                    committed_at INTEGER NOT NULL, author_name TEXT NOT NULL,
+                    committed_at INTEGER NOT NULL, landed_at INTEGER NOT NULL,
+                    author_name TEXT NOT NULL,
                     author_email TEXT NOT NULL, message TEXT NOT NULL,
                     is_fix INTEGER NOT NULL, is_merge INTEGER NOT NULL,
                     files_changed INTEGER NOT NULL, additions INTEGER NOT NULL,
@@ -80,7 +81,7 @@ class IndexStore:
                 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 CREATE INDEX bug_intro_path_idx ON bug_intro(path);
                 CREATE INDEX file_changes_path_idx ON file_changes(path);
-                PRAGMA user_version = 2;
+                PRAGMA user_version = 3;
                 """
             )
             self.connection.commit()
@@ -89,7 +90,16 @@ class IndexStore:
                 """
                 ALTER TABLE commits ADD COLUMN parents TEXT NOT NULL DEFAULT '[]';
                 ALTER TABLE cochange ADD COLUMN last_sha TEXT NOT NULL DEFAULT '';
-                PRAGMA user_version = 2;
+                ALTER TABLE commits ADD COLUMN landed_at INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 3;
+                """
+            )
+            self.connection.commit()
+        elif version == 2:
+            self.connection.executescript(
+                """
+                ALTER TABLE commits ADD COLUMN landed_at INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 3;
                 """
             )
             self.connection.commit()

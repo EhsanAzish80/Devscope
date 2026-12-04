@@ -256,7 +256,7 @@ def test_mass_change_intro_commit_is_excluded(tmp_path: Path, monkeypatch: Any) 
 
     result = RepositoryIndexer(repo, max_workers=1).build()
     assert result.bug_intro_rows == 0
-    as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD"))
+    as_of = int(git(repo, "show", "-s", "--format=%ct", "HEAD")) + 1
     with sqlite3.connect(result.path) as database:
         assert defect_density(database, "module_0.py", as_of=as_of) == 0.0
 

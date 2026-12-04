@@ -16,7 +16,7 @@ from devscope.szz.fix_detector import is_fix_message
 
 DEFAULT_SINCE = "3 years ago"
 DEFAULT_MAX_COMMITS = 5_000
-ENGINE_VERSION = 3
+ENGINE_VERSION = 4
 MAX_FIX_FILES = 50
 MAX_FIX_LINES = 5_000
 
@@ -104,6 +104,7 @@ class RepositoryIndexer:
         self.path = cache_path(self.git.common_dir)
         self._commit_infos: dict[str, CommitInfo] = {}
         self._changes: dict[str, list[FileChange]] = {}
+        self._landed_at: dict[str, int] = {}
         self._szz_jobs: list[_SzzJob] = []
 
     def build(self, *, rebuild: bool = False) -> IndexResult:
@@ -129,8 +130,9 @@ class RepositoryIndexer:
                     store.prune_commits(stale)
                     existing.difference_update(stale)
                 pending = [revision for revision in revisions if revision not in existing]
-                self._commit_infos = self.git.commit_infos(pending)
+                self._commit_infos = self.git.commit_infos(revisions)
                 self._changes = self.git.changes_many(pending)
+                self._landed_at = self.git.landed_at_many(revisions, self._commit_infos)
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)
@@ -155,13 +157,14 @@ class RepositoryIndexer:
         fix = is_fix_message(info.message)
         store.connection.execute(
             "INSERT INTO commits "
-            "(sha, authored_at, committed_at, author_name, author_email, message, is_fix, "
-            "is_merge, files_changed, additions, deletions, parents) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "(sha, authored_at, committed_at, landed_at, author_name, author_email, message, "
+            "is_fix, is_merge, files_changed, additions, deletions, parents) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 sha,
                 info.authored_at,
                 info.committed_at,
+                self._landed_at[sha],
                 info.author_name,
                 info.author_email,
                 info.message,
@@ -255,7 +258,7 @@ class RepositoryIndexer:
         pairs: dict[tuple[str, str], tuple[int, str]] = {}
         commits = store.rows(
             "SELECT f.commit_sha FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-            "GROUP BY f.commit_sha HAVING COUNT(*) <= 30 ORDER BY c.committed_at, f.commit_sha"
+            "GROUP BY f.commit_sha HAVING COUNT(*) <= 30 ORDER BY c.landed_at, f.commit_sha"
         )
         for commit in commits:
             paths = [

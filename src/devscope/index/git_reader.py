@@ -3,6 +3,7 @@
 import os
 import subprocess
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -105,7 +106,7 @@ class GitReader:
             "show",
             "-s",
             "--no-show-signature",
-            "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%ct%x1f%B%x1e",
+            "--format=%H%x1f%P%x1f%aN%x1f%aE%x1f%at%x1f%ct%x1f%B%x1e",
             sha,
         )
         fields = payload.rstrip("\n\x1e").split("\x1f", 6)
@@ -132,7 +133,7 @@ class GitReader:
             "--stdin",
             "-z",
             "--no-show-signature",
-            "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%ct%x00%B",
+            "--format=%H%x00%P%x00%aN%x00%aE%x00%at%x00%ct%x00%B",
             input_text="\n".join(revisions),
         )
         fields = payload.rstrip("\0").split("\0")
@@ -152,6 +153,40 @@ class GitReader:
                 committed_at=int(committed_at),
                 message=message.strip(),
             )
+        return result
+
+    def landed_at_many(
+        self, revisions: Sequence[str], infos: dict[str, CommitInfo]
+    ) -> dict[str, int]:
+        """Map reachable commits to their first-parent landing timestamps."""
+        selected = set(revisions)
+        first_parent = self.run(self.root, "rev-list", "--first-parent", "HEAD").splitlines()
+        mainline = set(first_parent)
+        result = {
+            sha: infos[sha].committed_at for sha in selected.intersection(mainline) if sha in infos
+        }
+        merges = [
+            (sha, infos[sha].parents[0], infos[sha].committed_at)
+            for sha in reversed(first_parent)
+            if sha in infos and len(infos[sha].parents) > 1
+        ]
+
+        def merged_commits(item: tuple[str, str, int]) -> list[str]:
+            merge_sha, first_parent_sha, _landed_at = item
+            return self.run(self.root, "rev-list", f"^{first_parent_sha}", merge_sha).splitlines()
+
+        if merges:
+            workers = min(8, len(merges))
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                batches = list(executor.map(merged_commits, merges))
+            for (_merge_sha, _first_parent_sha, landed_at), commits in zip(merges, batches):
+                for sha in commits:
+                    if sha in selected and sha not in mainline and sha not in result:
+                        result[sha] = landed_at
+
+        missing = selected.difference(result)
+        if missing:
+            raise GitError(f"Could not determine landing time for {len(missing)} commits")
         return result
 
     def changes(self, sha: str) -> list[FileChange]:

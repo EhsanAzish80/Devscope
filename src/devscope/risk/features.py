@@ -54,22 +54,24 @@ def defect_density(
     if half_life_days <= 0:
         raise ValueError("half_life_days must be positive")
     defect_lines = 0.0
-    for lines, fix_ts in connection.execute(
-        "SELECT lines, fix_ts FROM bug_intro WHERE path = ? AND fix_ts <= ?",
+    for lines, landed_at in connection.execute(
+        "SELECT b.lines, c.landed_at FROM bug_intro b "
+        "JOIN commits c ON c.sha = b.fix_sha "
+        "WHERE b.path = ? AND c.landed_at < ?",
         (path, as_of),
     ):
         parsed = json.loads(str(lines))
-        defect_lines += len(parsed) * _decay(int(fix_ts), as_of, half_life_days)
+        defect_lines += len(parsed) * _decay(int(landed_at), as_of, half_life_days)
 
     touched_lines = 0.0
-    for additions, deletions, committed_at in connection.execute(
-        "SELECT f.additions, f.deletions, c.committed_at "
+    for additions, deletions, landed_at in connection.execute(
+        "SELECT f.additions, f.deletions, c.landed_at "
         "FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-        "WHERE f.path = ? AND c.committed_at <= ?",
+        "WHERE f.path = ? AND c.landed_at < ?",
         (path, as_of),
     ):
         touched_lines += (int(additions) + int(deletions)) * _decay(
-            int(committed_at), as_of, half_life_days
+            int(landed_at), as_of, half_life_days
         )
     return defect_lines / max(1.0, touched_lines)
 
@@ -81,7 +83,9 @@ def recent_fix_count(
     _validate_as_of(as_of)
     cutoff = as_of - window_days * DAY_SECONDS
     row = connection.execute(
-        "SELECT COUNT(DISTINCT fix_sha) FROM bug_intro WHERE path = ? AND fix_ts BETWEEN ? AND ?",
+        "SELECT COUNT(DISTINCT b.fix_sha) FROM bug_intro b "
+        "JOIN commits c ON c.sha = b.fix_sha "
+        "WHERE b.path = ? AND c.landed_at >= ? AND c.landed_at < ?",
         (path, cutoff, as_of),
     ).fetchone()
     return int(row[0]) if row else 0
@@ -92,13 +96,13 @@ def churn_90d(connection: sqlite3.Connection, path: str, *, as_of: int) -> float
     _validate_as_of(as_of)
     cutoff = as_of - 90 * DAY_SECONDS
     churn = 0.0
-    for additions, deletions, committed_at in connection.execute(
-        "SELECT f.additions, f.deletions, c.committed_at "
+    for additions, deletions, landed_at in connection.execute(
+        "SELECT f.additions, f.deletions, c.landed_at "
         "FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-        "WHERE f.path = ? AND c.committed_at BETWEEN ? AND ?",
+        "WHERE f.path = ? AND c.landed_at >= ? AND c.landed_at < ?",
         (path, cutoff, as_of),
     ):
-        churn += (int(additions) + int(deletions)) * _decay(int(committed_at), as_of, 90)
+        churn += (int(additions) + int(deletions)) * _decay(int(landed_at), as_of, 90)
     return churn
 
 
@@ -109,7 +113,7 @@ def distinct_authors_12m(connection: sqlite3.Connection, path: str, *, as_of: in
     row = connection.execute(
         "SELECT COUNT(DISTINCT c.author_email) "
         "FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-        "WHERE f.path = ? AND c.committed_at BETWEEN ? AND ?",
+        "WHERE f.path = ? AND c.landed_at >= ? AND c.landed_at < ?",
         (path, cutoff, as_of),
     ).fetchone()
     return int(row[0]) if row else 0
@@ -123,7 +127,7 @@ def author_prior_commits(
     row = connection.execute(
         "SELECT COUNT(DISTINCT c.sha) "
         "FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-        "WHERE f.path = ? AND c.author_email = ? AND c.committed_at <= ?",
+        "WHERE f.path = ? AND c.author_email = ? AND c.landed_at < ?",
         (path, author_email, as_of),
     ).fetchone()
     return int(row[0]) if row else 0
@@ -142,7 +146,7 @@ def cochange_partners(
     denominator_row = connection.execute(
         "SELECT COUNT(DISTINCT f.commit_sha) "
         "FROM file_changes f JOIN commits c ON c.sha = f.commit_sha "
-        "WHERE f.path = ? AND f.is_source = 1 AND c.committed_at <= ?",
+        "WHERE f.path = ? AND f.is_source = 1 AND c.landed_at < ?",
         (path, as_of),
     ).fetchone()
     denominator = int(denominator_row[0]) if denominator_row else 0
@@ -150,22 +154,18 @@ def cochange_partners(
         return []
 
     rows = connection.execute(
-        "WITH commit_sizes AS ("
-        "  SELECT commit_sha, COUNT(*) AS file_count FROM file_changes GROUP BY commit_sha"
-        ") "
-        "SELECT f1.commit_sha, c.committed_at, f2.path "
+        "SELECT f1.commit_sha, c.landed_at, f2.path "
         "FROM file_changes f1 "
         "JOIN file_changes f2 ON f2.commit_sha = f1.commit_sha AND f2.path != f1.path "
         "JOIN commits c ON c.sha = f1.commit_sha "
-        "JOIN commit_sizes s ON s.commit_sha = f1.commit_sha "
         "WHERE f1.path = ? AND f1.is_source = 1 AND f2.is_source = 1 "
-        "AND s.file_count <= 30 AND c.committed_at <= ? "
-        "ORDER BY c.committed_at, f1.commit_sha, f2.path",
+        "AND c.files_changed <= 30 AND c.landed_at < ? "
+        "ORDER BY c.landed_at, f1.commit_sha, f2.path",
         (path, as_of),
     )
     commits_by_partner: dict[str, set[str]] = {}
     last_by_partner: dict[str, str] = {}
-    for commit_sha, _committed_at, partner in rows:
+    for commit_sha, _landed_at, partner in rows:
         partner_text = str(partner)
         commits_by_partner.setdefault(partner_text, set()).add(str(commit_sha))
         last_by_partner[partner_text] = str(commit_sha)
