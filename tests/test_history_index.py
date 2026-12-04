@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 from click.testing import CliRunner
 
 from devscope.cli import cli
@@ -354,3 +355,70 @@ def test_sliding_window_matches_fresh_cold_index(tmp_path: Path, monkeypatch: An
     cold_after_fix_expires = snapshot("cold-cache-fix-expired")
     assert incremental_after_fix_expires == cold_after_fix_expires
     assert incremental_after_fix_expires[0] == []
+
+
+def test_single_commit_incremental_git_calls_do_not_scale_with_existing_merges(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    call_counts: list[int] = []
+    for merge_count in (1, 6):
+        case = tmp_path / f"case-{merge_count}"
+        case.mkdir()
+        repo = repository(case)
+        main_branch = git(repo, "branch", "--show-current")
+        (repo / "base.py").write_text("BASE = 1\n")
+        commit(repo, "base")
+        for number in range(merge_count):
+            branch = f"feature-{number}"
+            git(repo, "switch", "-c", branch)
+            (repo / f"feature_{number}.py").write_text(f"VALUE = {number}\n")
+            commit(repo, f"feature {number}")
+            git(repo, "switch", main_branch)
+            git(repo, "merge", "--no-ff", branch, "-m", f"merge feature {number}")
+
+        cache = tmp_path / f"cache-{merge_count}"
+        monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(cache))
+        RepositoryIndexer(repo, since="10 years ago", max_workers=1).build()
+        (repo / "latest.py").write_text("LATEST = 1\n")
+        commit(repo, "one new mainline commit")
+
+        indexer = RepositoryIndexer(repo, since="10 years ago", max_workers=1)
+        original_run = indexer.git.run
+        calls: list[tuple[str, ...]] = []
+
+        def counted_run(
+            cwd: Path,
+            *args: str,
+            input_text: str | None = None,
+            _calls: list[tuple[str, ...]] = calls,
+            _original: Any = original_run,
+        ) -> str:
+            _calls.append(args)
+            return _original(cwd, *args, input_text=input_text)
+
+        monkeypatch.setattr(indexer.git, "run", counted_run)
+        result = indexer.build()
+        assert result.indexed_commits == 1
+        assert not result.rebuilt
+        assert not [
+            args
+            for args in calls
+            if len(args) > 1 and args[0] == "rev-list" and args[1].startswith("^")
+        ]
+        call_counts.append(len(calls))
+
+    assert call_counts == [6, 6]
+
+
+def test_promisor_remote_failure_suggests_full_clone(tmp_path: Path, monkeypatch: Any) -> None:
+    class FailedCommand:
+        returncode = 128
+        stdout = ""
+        stderr = "fatal: could not fetch object from promisor remote"
+
+    def failed_run(*_args: object, **_kwargs: object) -> FailedCommand:
+        return FailedCommand()
+
+    monkeypatch.setattr(subprocess, "run", failed_run)
+    with pytest.raises(GitError, match=r"full clone.*git fetch --refetch"):
+        GitReader.run(tmp_path, "show", "HEAD:file.py")

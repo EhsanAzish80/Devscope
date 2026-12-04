@@ -130,9 +130,9 @@ class RepositoryIndexer:
                     store.prune_commits(stale)
                     existing.difference_update(stale)
                 pending = [revision for revision in revisions if revision not in existing]
-                self._commit_infos = self.git.commit_infos(revisions)
+                self._commit_infos = self.git.commit_infos(pending)
                 self._changes = self.git.changes_many(pending)
-                self._landed_at = self.git.landed_at_many(revisions, self._commit_infos)
+                self._landed_at = self.git.landed_at_pending(pending, self._commit_infos)
                 self._szz_jobs = []
                 for sha in pending:
                     self._index_commit(store, sha)

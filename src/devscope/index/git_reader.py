@@ -76,6 +76,12 @@ class GitReader:
         )
         if completed.returncode != 0:
             detail = completed.stderr.strip() or "Git command failed"
+            lowered = detail.lower()
+            if "promisor remote" in lowered or "lazy fetch" in lowered:
+                raise GitError(
+                    "Repository is missing promised Git objects. Use a full clone or run "
+                    "`git fetch --refetch` before indexing."
+                )
             raise GitError(detail)
         return completed.stdout
 
@@ -155,12 +161,21 @@ class GitReader:
             )
         return result
 
-    def landed_at_many(
-        self, revisions: Sequence[str], infos: dict[str, CommitInfo]
+    def landed_at_pending(
+        self, pending: Sequence[str], infos: dict[str, CommitInfo]
     ) -> dict[str, int]:
-        """Map reachable commits to their first-parent landing timestamps."""
-        selected = set(revisions)
-        first_parent = self.run(self.root, "rev-list", "--first-parent", "HEAD").splitlines()
+        """Map only newly indexed commits to their first-parent landing timestamps."""
+        selected = set(pending)
+        if not selected:
+            return {}
+        first_parent_rows = self.run(
+            self.root, "rev-list", "--first-parent", "--parents", "HEAD"
+        ).splitlines()
+        first_parent = [row.split()[0] for row in first_parent_rows]
+        parents_by_sha: dict[str, tuple[str, ...]] = {}
+        for row in first_parent_rows:
+            parts = row.split()
+            parents_by_sha[parts[0]] = tuple(parts[1:])
         mainline = set(first_parent)
         result = {
             sha: infos[sha].committed_at for sha in selected.intersection(mainline) if sha in infos
@@ -185,6 +200,24 @@ class GitReader:
                         result[sha] = landed_at
 
         missing = selected.difference(result)
+        if missing:
+            new_merge_shas = {item[0] for item in merges}
+            for merge_sha in reversed(first_parent):
+                parents = parents_by_sha[merge_sha]
+                if len(parents) <= 1 or merge_sha in new_merge_shas:
+                    continue
+                reachable = set(
+                    self.run(self.root, "rev-list", f"^{parents[0]}", merge_sha).splitlines()
+                )
+                matched = missing.intersection(reachable)
+                if not matched:
+                    continue
+                landed_at = self.commit_info(merge_sha).committed_at
+                for sha in matched:
+                    result[sha] = landed_at
+                missing.difference_update(matched)
+                if not missing:
+                    break
         if missing:
             raise GitError(f"Could not determine landing time for {len(missing)} commits")
         return result
