@@ -2,6 +2,13 @@
 
 Thank you for your interest in contributing to devscope! This document provides guidelines and instructions for contributing.
 
+## Maintenance policy
+
+Devscope is in maintenance mode. We welcome bug fixes, dependency updates,
+security fixes and documentation improvements. New predictive features are out
+of scope unless they begin with a different hypothesis and a preregistered,
+reproducible evaluation plan.
+
 ## Code of Conduct
 
 Be respectful, inclusive, and considerate in all interactions.
