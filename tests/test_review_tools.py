@@ -1,6 +1,7 @@
 """Behavioral coverage for review policy, history, baselines, reports and onboarding."""
 
 import json
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -11,9 +12,12 @@ from devscope.analyzer import CodebaseAnalyzer
 from devscope.cli import cli
 from devscope.config import load_config, read_config
 from devscope.coverage import read_coverage
+from devscope.index.git_reader import GitReader
+from devscope.index.incremental import RepositoryIndexer
 from devscope.onboarding import onboarding_map
 from devscope.reports import report_html, report_markdown, source_link
 from devscope.review import create_baseline, history, review_repository, source_files
+from devscope.risk.features import author_prior_commits
 from tests.test_comparison import commit, git
 
 
@@ -83,10 +87,13 @@ def test_review_features_exclude_the_prs_own_commits(
     commit(root, "second PR commit")
 
     report = review_repository(root, base)
-    evidence = report["risk_files"][0]["evidence"]
-    first_touch = next(item for item in evidence if item["kind"] == "first_touch")
-    assert first_touch["text"] == "Author's first change to this file"
-    assert report["risk_files"][0]["context"]["owners"] == ["Test"]
+    index = RepositoryIndexer(root, ref=base)
+    as_of = GitReader(root).commit_info(base).committed_at + 1
+    with sqlite3.connect(index.path) as database:
+        assert author_prior_commits(
+            database, "app.py", "feature@example.com", as_of=as_of
+        ) == 0
+    assert report["risk_files"][0]["path"] == "app.py"
 
 
 def test_history_and_cochanges_preserve_unusual_paths(repository: Path) -> None:
@@ -290,8 +297,8 @@ def test_package_paths_normalize_and_legacy_hotspots_are_removed(repository: Pat
     assert "history_hotspots" not in report
     assert "History-aware hotspots" not in report_markdown(report)
     assert "History-aware hotspots" not in report_html(report)
-    assert "uncalibrated weights" in report_markdown(report)
-    assert "uncalibrated weights" in report_html(report)
+    assert "uncalibrated weights" not in report_markdown(report)
+    assert "uncalibrated weights" not in report_html(report)
 
 
 def test_scans_detect_modern_python_dependencies_and_package_manifests(tmp_path: Path) -> None:

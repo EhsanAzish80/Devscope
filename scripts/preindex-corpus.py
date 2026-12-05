@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from devscope.bench.corpus import load_corpus, validate_corpus
+from devscope.bench.replay import HISTORY_DAYS, TRAIN_DAYS
 from devscope.index.git_reader import GitReader
 from devscope.index.incremental import RepositoryIndexer
 
-BENCHMARK_DAYS = 1_100
+# Two 18-month training spans are replayed. Each point also needs the product's
+# three-year history window, and the buffer crosses quiet periods at the boundary.
+BENCHMARK_DAYS = 2 * TRAIN_DAYS + HISTORY_DAYS + 120
 
 
 def main() -> None:
@@ -69,8 +72,18 @@ def hydrate(clone_root: Path, repo: dict[str, Any]) -> None:
     """Materialize promised objects for one pinned audit clone."""
     name = str(repo["repo"])
     clone = clone_root / name.replace("/", "__")
+    shallow = subprocess.run(
+        ["git", "rev-parse", "--is-shallow-repository"],
+        cwd=clone,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip() == "true"
+    command = ["git", "fetch", "--no-filter"]
+    command.append("--unshallow" if shallow else "--refetch")
+    command.extend(["origin", str(repo["sha"])])
     subprocess.run(
-        ["git", "fetch", "--refetch", "--no-filter", "origin", str(repo["sha"])],
+        command,
         cwd=clone,
         check=True,
         stdout=subprocess.DEVNULL,

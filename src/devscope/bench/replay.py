@@ -18,7 +18,9 @@ DAY = 86_400
 TRAIN_DAYS = 548
 EVAL_DAYS = 183
 LABEL_DAYS = 365
+HISTORY_DAYS = 3 * 365
 PR_NUMBER = re.compile(r"(?:\(|\s)#(\d+)(?:\)|\s|$)")
+REPLAY_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -64,35 +66,53 @@ def replay_repository(
             raise ValueError(f"{repo_name}: pinned SHA is absent from the index")
         cutoff = int(pinned[0]) - TRAIN_DAYS * DAY
         evaluation_end = cutoff + EVAL_DAYS * DAY
-        oldest = store.connection.execute("SELECT MIN(landed_at) FROM commits").fetchone()
-        required_start = cutoff - TRAIN_DAYS * DAY
-        if oldest is None or oldest[0] is None or int(oldest[0]) > required_start + 3 * DAY:
+        replay_start = cutoff - TRAIN_DAYS * DAY
+        required_start = replay_start - HISTORY_DAYS * DAY
+        indexed = {
+            str(row[0]): int(row[1])
+            for row in store.connection.execute("SELECT sha, landed_at FROM commits")
+        }
+        required_revisions = set(
+            git.run(
+                git.root,
+                "rev-list",
+                "--topo-order",
+                f"--since-as-filter=@{required_start}",
+                pinned_sha,
+            ).splitlines()
+        )
+        if not required_revisions.issubset(indexed):
             raise ValueError(
-                f"{repo_name}: index does not cover the three-year benchmark window"
+                f"{repo_name}: index does not cover the replay window plus history warm-up"
             )
-        units = replay_units(git, pinned_sha, store.connection)
+        units = replay_units(git, pinned_sha, store.connection, indexed=indexed)
         rows: list[ReplayRow] = []
         for unit in units:
             split = "train" if unit.landed_at < cutoff else "evaluation"
             if split == "evaluation" and unit.landed_at >= evaluation_end:
                 continue
-            if split == "train" and unit.landed_at < cutoff - TRAIN_DAYS * DAY:
+            if split == "train" and unit.landed_at < replay_start:
                 continue
             rows.extend(_unit_rows(repo_name, git, store.connection, unit, holdout, split))
         return rows
 
 
 def replay_units(
-    git: GitReader, pinned_sha: str, connection: sqlite3.Connection
+    git: GitReader,
+    pinned_sha: str,
+    connection: sqlite3.Connection,
+    *,
+    indexed: dict[str, int] | None = None,
 ) -> list[ReplayUnit]:
     """Return merge units plus rebase groups from first-parent history."""
     revisions = list(
         reversed(git.run(git.root, "rev-list", "--first-parent", pinned_sha).splitlines())
     )
-    indexed = {
-        str(row[0]): int(row[1])
-        for row in connection.execute("SELECT sha, landed_at FROM commits")
-    }
+    if indexed is None:
+        indexed = {
+            str(row[0]): int(row[1])
+            for row in connection.execute("SELECT sha, landed_at FROM commits")
+        }
     revisions = [sha for sha in revisions if sha in indexed]
     infos = git.commit_infos(revisions)
     result: list[ReplayUnit] = []
@@ -117,7 +137,7 @@ def replay_units(
         base = infos[group[0]].parents[0]
         members = tuple(group)
         if len(info.parents) > 1:
-            members = tuple(
+            members = (sha,) + tuple(
                 revision
                 for revision in git.run(git.root, "rev-list", f"^{info.parents[0]}", sha).splitlines()
                 if revision != sha
@@ -174,9 +194,10 @@ def _unit_rows(
 def _ground_truth(connection: sqlite3.Connection, unit: ReplayUnit) -> dict[str, int]:
     placeholders = ",".join("?" for _ in unit.members)
     rows = connection.execute(
-        "SELECT path, lines FROM bug_intro WHERE intro_sha IN ("
+        "SELECT b.intro_path, b.lines FROM bug_intro b "
+        "JOIN commits c ON c.sha = b.fix_sha WHERE b.intro_sha IN ("
         + placeholders
-        + ") AND fix_ts > ? AND fix_ts <= ?",
+        + ") AND c.landed_at > ? AND c.landed_at <= ?",
         (*unit.members, unit.landed_at, unit.landed_at + LABEL_DAYS * DAY),
     )
     result: dict[str, int] = {}
