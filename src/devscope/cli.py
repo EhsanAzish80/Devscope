@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import click
@@ -33,6 +34,39 @@ from devscope.models import (
     OnboardingDifficulty,
     RiskLevel,
 )
+
+
+def _read_hook_input(timeout: float = 0.2) -> dict[str, object]:
+    """Read hook JSON without waiting indefinitely for an open pipe."""
+    if sys.stdin.isatty():
+        return {}
+    raw_input = ""
+    if os.name != "nt":
+        import select
+
+        try:
+            sys.stdin.fileno()
+        except (AttributeError, OSError, ValueError):
+            raw_input = sys.stdin.read()
+        else:
+            ready, _, _ = select.select([sys.stdin], [], [], timeout)
+            if not ready:
+                return {}
+            raw_input = sys.stdin.read()
+    else:
+        received: list[str] = []
+
+        def read_stdin() -> None:
+            received.append(sys.stdin.read())
+
+        reader = threading.Thread(target=read_stdin, daemon=True)
+        reader.start()
+        reader.join(timeout)
+        if reader.is_alive():
+            return {}
+        raw_input = received[0] if received else ""
+    parsed = json.loads(raw_input or "{}")
+    return parsed if isinstance(parsed, dict) else {}
 
 console = Console()
 
@@ -1186,9 +1220,7 @@ def check_command(path: Path, working_tree: bool, output_format: str, strict: bo
     """Check working-tree files for omitted high-confidence co-change partners."""
     del working_tree  # Kept as a backwards-compatible, optional spelling of the default.
     try:
-        input_stream = sys.stdin
-        raw_input = "" if input_stream.isatty() else input_stream.read()
-        hook_input = json.loads(raw_input or "{}")
+        hook_input = _read_hook_input()
         stop_hook_active = bool(hook_input.get("stop_hook_active", False))
         from devscope.mcp.tools import DevscopeTools
 
