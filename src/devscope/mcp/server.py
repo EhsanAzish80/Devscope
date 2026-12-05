@@ -12,7 +12,7 @@ from devscope.mcp.tools import DevscopeTools
 
 
 def build_server(root: Path) -> MCPServer[Any]:
-    """Create the six-tool server for one local repository."""
+    """Create the five-tool server for one local repository."""
     tools = DevscopeTools(root)
     server: MCPServer[Any] = MCPServer(
         "devscope",
@@ -22,18 +22,13 @@ def build_server(root: Path) -> MCPServer[Any]:
 
     @server.tool(name="review_changes", structured_output=True)
     def review_changes(base: str | None = None, working_tree: bool = False) -> dict[str, Any]:
-        """Call before committing or opening a PR to list changes and missing partners."""
+        """Call before committing or opening a PR to list changes and co-change context."""
         return tools.review_changes(base, working_tree)
 
     @server.tool(name="cochange", structured_output=True)
     def cochange(path: str, min_support: int = 3) -> dict[str, Any]:
-        """Call before editing a file to find files that usually change with it."""
+        """Call before editing a file to see files that often changed with it."""
         return tools.cochange(path, min_support)
-
-    @server.tool(name="file_risk", structured_output=True)
-    def file_risk(path: str) -> dict[str, Any]:
-        """Call to inspect fix SHAs, recent churn, and owners without a risk score."""
-        return tools.file_risk(path)
 
     @server.tool(name="fix_history", structured_output=True)
     def fix_history(path: str, limit: int = 10) -> dict[str, Any]:

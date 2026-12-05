@@ -29,7 +29,7 @@ def demo_report() -> dict[str, Any]:
         "evidence": {"uncovered_lines": list(range(453, 465))},
     }
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "kind": "review",
         "demo": True,
         "target_commit": "1" * 40,
@@ -38,32 +38,12 @@ def demo_report() -> dict[str, Any]:
         "history": {"commits_analyzed": 40, "limit": 200, "revision": "1" * 40},
         "packages": [],
         "package_summary": [],
-        "model": {"fitted": False},
         "changed_source_files": 2,
         "checklist": [
             {
                 "path": "billing/service.py",
                 "line": 453,
                 "lines": 635,
-                "risk": 0.81,
-                "rank": 1,
-                "calibration": "global",
-                "evidence": [
-                    {
-                        "kind": "defect_history",
-                        "weight": 0.34,
-                        "text": "7 bug fixes traced to this file in 12 months",
-                        "refs": ["a1b2c3d"],
-                    },
-                    {
-                        "kind": "missing_cochange",
-                        "weight": 0.21,
-                        "text": "billing/models.py changed with this file in 6 commits; not in this diff",
-                        "refs": ["billing/models.py"],
-                    },
-                ],
-                "mitigating": [],
-                "context": {"ai_authored_lines": 112, "owners": ["@alice"]},
                 "recent_commits": 12,
                 "related_files": [{"path": "billing/models.py", "cochanges": 6}],
                 "findings": [size, missed],
@@ -78,12 +58,6 @@ def demo_report() -> dict[str, Any]:
                 "path": "auth/session.py",
                 "line": 24,
                 "lines": 148,
-                "risk": 0.12,
-                "rank": 2,
-                "calibration": "global",
-                "evidence": [],
-                "mitigating": [],
-                "context": {},
                 "recent_commits": 3,
                 "related_files": [],
                 "findings": [],
@@ -148,7 +122,7 @@ def render_demo(console: "Console", report: dict[str, Any]) -> None:
         )
     )
     console.print(
-        "[bold]Review the right files first"
+        "[bold]Review changed files with inspectable evidence"
         + ("—" if unicode_ok else " - ")
         + "with evidence.[/bold]\n"
     )
@@ -169,7 +143,7 @@ def render_demo(console: "Console", report: dict[str, Any]) -> None:
         "  Check interactions",
         f"{related['path']}{separator}{related['cochanges']} observed co-changes",
     )
-    table.add_row(second["path"], f"Risk {second['risk']:.2f}")
+    table.add_row(second["path"], f"{second['lines']} lines{separator}no supplied coverage")
     console.print(table)
     console.print(
         f"\n[bold]Sample patch coverage:[/bold] {report['coverage']['percent']}% of mapped added executable lines"

@@ -60,7 +60,6 @@ def test_all_mcp_tools_through_in_memory_sdk(
             assert {tool.name for tool in listed.tools} == {
                 "review_changes",
                 "cochange",
-                "file_risk",
                 "fix_history",
                 "owners",
                 "blast_radius",
@@ -69,7 +68,6 @@ def test_all_mcp_tools_through_in_memory_sdk(
             calls = (
                 ("review_changes", {"base": base}),
                 ("cochange", {"path": "service.py"}),
-                ("file_risk", {"path": "service.py"}),
                 ("fix_history", {"path": "service.py"}),
                 ("owners", {"path": "service.py"}),
                 ("blast_radius", {"path": "service.py"}),
@@ -81,15 +79,10 @@ def test_all_mcp_tools_through_in_memory_sdk(
                 assert list(payload)[0] == "summary"
                 assert len(json.dumps(payload)) < 8_000
 
-            facts = (await client.call_tool("file_risk", {"path": "service.py"})).structured_content
-            assert "risk" not in facts
-            assert "risk_score" not in facts
-            assert "risk" not in json.dumps(facts)
-
             review = (await client.call_tool("review_changes", {})).structured_content
             assert "rank" not in json.dumps(review)
             assert "risk" not in json.dumps(review)
-            assert list(review)[1] == "missing_partners"
+            assert list(review)[1] == "cochange_context"
 
     asyncio.run(exercise())
 
@@ -140,6 +133,7 @@ def test_installers_merge_and_never_overwrite(tmp_path: Path, client: str) -> No
     assert added
     with pytest.raises(ValueError, match="already exists"):
         install_client(tmp_path, client)
+    assert not (tmp_path / ".cursor/rules/devscope.mdc").exists()
 
 
 @pytest.mark.parametrize("client", ["claude-code", "cursor", "codex"])
@@ -173,10 +167,10 @@ def test_worktree_check_uses_claude_stop_contract(
     assert advisory.exit_code == 0
     output = json.loads(advisory.output)
     assert output["hookSpecificOutput"]["hookEventName"] == "Stop"
-    assert "model.py usually changes with service.py" in output["hookSpecificOutput"]["additionalContext"]
+    assert "model.py often changed with service.py; check whether it is relevant" in output["hookSpecificOutput"]["additionalContext"]
     assert strict.exit_code == 2
     assert strict.stdout == ""
-    assert "model.py usually changes with service.py" in strict.stderr
+    assert "model.py often changed with service.py; check whether it is relevant" in strict.stderr
 
     repeated = runner.invoke(
         cli,

@@ -1,70 +1,8 @@
 {
-  "schema_version": "1.0",
-  "kind": "review",
-  "demo": true,
-  "target_commit": "1111111111111111111111111111111111111111",
   "base_commit": "1111111111111111111111111111111111111111",
-  "head_commit": "2222222222222222222222222222222222222222",
-  "history": {
-    "commits_analyzed": 40,
-    "limit": 200,
-    "revision": "1111111111111111111111111111111111111111"
-  },
-  "packages": [],
-  "package_summary": [],
   "changed_source_files": 2,
   "checklist": [
     {
-      "path": "billing/service.py",
-      "line": 453,
-      "lines": 635,
-      "recent_commits": 12,
-      "related_files": [
-        {
-          "path": "billing/models.py",
-          "cochanges": 6
-        }
-      ],
-      "findings": [
-        {
-          "id": "demo-large-file",
-          "rule": "large-file",
-          "path": "billing/service.py",
-          "line": 1,
-          "severity": "warning",
-          "status": "new",
-          "message": "635 lines exceeds the configured 500-line review threshold",
-          "evidence": {
-            "lines": 635,
-            "threshold": 500
-          }
-        },
-        {
-          "id": "demo-uncovered-lines",
-          "rule": "uncovered-added-lines",
-          "path": "billing/service.py",
-          "line": 453,
-          "severity": "warning",
-          "status": "new",
-          "message": "12 added executable lines have zero hits in the supplied report",
-          "evidence": {
-            "uncovered_lines": [
-              453,
-              454,
-              455,
-              456,
-              457,
-              458,
-              459,
-              460,
-              461,
-              462,
-              463,
-              464
-            ]
-          }
-        }
-      ],
       "coverage": {
         "covered": 171,
         "uncovered": [
@@ -83,55 +21,93 @@
         ],
         "unmapped_added_lines": 0
       },
-      "priority": 218
+      "findings": [
+        {
+          "evidence": {
+            "lines": 635,
+            "threshold": 500
+          },
+          "id": "demo-large-file",
+          "line": 1,
+          "message": "635 lines exceeds the configured 500-line review threshold",
+          "path": "billing/service.py",
+          "rule": "large-file",
+          "severity": "warning",
+          "status": "new"
+        },
+        {
+          "evidence": {
+            "uncovered_lines": [
+              453,
+              454,
+              455,
+              456,
+              457,
+              458,
+              459,
+              460,
+              461,
+              462,
+              463,
+              464
+            ]
+          },
+          "id": "demo-uncovered-lines",
+          "line": 453,
+          "message": "12 added executable lines have zero hits in the supplied report",
+          "path": "billing/service.py",
+          "rule": "uncovered-added-lines",
+          "severity": "warning",
+          "status": "new"
+        }
+      ],
+      "line": 453,
+      "lines": 635,
+      "path": "billing/service.py",
+      "priority": 218,
+      "recent_commits": 12,
+      "related_files": [
+        {
+          "cochanges": 6,
+          "path": "billing/models.py"
+        }
+      ]
     },
     {
-      "path": "auth/session.py",
+      "coverage": null,
+      "findings": [],
       "line": 24,
       "lines": 148,
+      "path": "auth/session.py",
+      "priority": 4,
       "recent_commits": 3,
-      "related_files": [],
-      "findings": [],
-      "coverage": null,
-      "priority": 4
+      "related_files": []
     }
   ],
-  "history_hotspots": [
-    {
-      "path": "billing/service.py",
-      "lines": 635,
-      "recent_commits": 12,
-      "activity_weight": 7620
-    },
-    {
-      "path": "billing/models.py",
-      "lines": 210,
-      "recent_commits": 6,
-      "activity_weight": 1260
-    }
-  ],
+  "coverage": {
+    "available": true,
+    "commit": "2222222222222222222222222222222222222222",
+    "covered": 171,
+    "percent": 93.4,
+    "uncovered": 12,
+    "unmapped_added_lines": 0
+  },
+  "demo": true,
   "findings": [
     {
-      "id": "demo-large-file",
-      "rule": "large-file",
-      "path": "billing/service.py",
-      "line": 1,
-      "severity": "warning",
-      "status": "new",
-      "message": "635 lines exceeds the configured 500-line review threshold",
       "evidence": {
         "lines": 635,
         "threshold": 500
-      }
+      },
+      "id": "demo-large-file",
+      "line": 1,
+      "message": "635 lines exceeds the configured 500-line review threshold",
+      "path": "billing/service.py",
+      "rule": "large-file",
+      "severity": "warning",
+      "status": "new"
     },
     {
-      "id": "demo-uncovered-lines",
-      "rule": "uncovered-added-lines",
-      "path": "billing/service.py",
-      "line": 453,
-      "severity": "warning",
-      "status": "new",
-      "message": "12 added executable lines have zero hits in the supplied report",
       "evidence": {
         "uncovered_lines": [
           453,
@@ -147,24 +123,48 @@
           463,
           464
         ]
-      }
+      },
+      "id": "demo-uncovered-lines",
+      "line": 453,
+      "message": "12 added executable lines have zero hits in the supplied report",
+      "path": "billing/service.py",
+      "rule": "uncovered-added-lines",
+      "severity": "warning",
+      "status": "new"
     }
   ],
-  "new_warnings": 2,
-  "coverage": {
-    "available": true,
-    "commit": "2222222222222222222222222222222222222222",
-    "covered": 171,
-    "uncovered": 12,
-    "unmapped_added_lines": 0,
-    "percent": 93.4
+  "head_commit": "2222222222222222222222222222222222222222",
+  "history": {
+    "commits_analyzed": 40,
+    "limit": 200,
+    "revision": "1111111111111111111111111111111111111111"
   },
-  "warnings": [
-    "Demo: all paths, commits, history and coverage are synthetic. No repository was scanned and no tests were executed."
+  "history_hotspots": [
+    {
+      "activity_weight": 7620,
+      "lines": 635,
+      "path": "billing/service.py",
+      "recent_commits": 12
+    },
+    {
+      "activity_weight": 1260,
+      "lines": 210,
+      "path": "billing/models.py",
+      "recent_commits": 6
+    }
   ],
+  "kind": "review",
+  "new_warnings": 2,
   "notes": [
     "File size and churn are review heuristics, not defect predictions.",
     "Coverage percentages apply only to mapped added executable lines in a supplied report.",
     "Begin with advisory reports; enable blocking gates only after choosing your policy."
+  ],
+  "package_summary": [],
+  "packages": [],
+  "schema_version": 3,
+  "target_commit": "1111111111111111111111111111111111111111",
+  "warnings": [
+    "Demo: all paths, commits, history and coverage are synthetic. No repository was scanned and no tests were executed."
   ]
 }

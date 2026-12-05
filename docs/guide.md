@@ -8,7 +8,7 @@ in a virtual environment (macOS/Linux):
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install 'devscope==0.3.0'
+python -m pip install 'devscope==0.4.0'
 devscope scan .
 git fetch origin main
 devscope compare . --base origin/main
@@ -24,7 +24,7 @@ PR changes. Dirty and untracked files are excluded; commit changes before compar
 Positive deltas mean larger counts, not improvements. Review areas are file-size
 heuristics, and their disappearance does not establish that a defect was fixed.
 Git activity is excluded from both snapshots; symlinks and submodules are omitted.
-Published 0.2.0 also omits archive export-ignored files. The 0.3.0 source reads
+Published 0.2.0 also omits archive export-ignored files. The 0.4.0 source reads
 tracked regular files directly, including files marked export-ignore. Full history and both refs must
 be available. The command is advisory and does not impose regression gates.
 
@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.12'
       # Pin the published comparison engine.
-      - run: python -m pip install 'devscope==0.3.0'
+      - run: python -m pip install 'devscope==0.4.0'
       - name: Compare committed snapshots
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -65,7 +65,7 @@ for its pinned installation, required history, and optional comment permission.
 
 ## Review guidance
 
-These commands are included in CLI 0.3.0. Start with advisory reports, then
+These commands are included in CLI 0.4.0. Start with advisory reports, then
 choose a policy before enabling blocking gates.
 
 ```bash
