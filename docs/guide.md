@@ -8,7 +8,7 @@ in a virtual environment (macOS/Linux):
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install 'devscope==0.4.0'
+python -m pip install 'devscope==0.4.1'
 devscope scan .
 git fetch origin main
 devscope compare . --base origin/main
@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.12'
       # Pin the published comparison engine.
-      - run: python -m pip install 'devscope==0.4.0'
+      - run: python -m pip install 'devscope==0.4.1'
       - name: Compare committed snapshots
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

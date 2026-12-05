@@ -1,6 +1,6 @@
 [project]
 name = "devscope"
-version = "0.4.0"
+version = "0.4.1"
 description = "Local PR review guidance, repository onboarding, coverage evidence and offline reports"
 readme = "README.md"
 requires-python = ">=3.11"

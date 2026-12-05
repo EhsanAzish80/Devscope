@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-05
+
+- Fixed the installed console entry point to preserve exit code 2 from
+  `review --fail-on-new` and other explicit Click exits.
+
 ## 0.4.0 — 2026-12-05
 
 - Added five local, read-only MCP tools for agent access to fix history, ownership,
