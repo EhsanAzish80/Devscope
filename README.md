@@ -17,7 +17,7 @@ from size-only file-level Recall@3 by **+0.003** on held-out repositories, with 
 95% confidence interval of **-0.037 to +0.051**. Co-change history also did not
 predict fewer later fixes when the usual partner was included.
 
-Devscope therefore makes **no predictive risk claim**. Version 0.4.0 is a free,
+Devscope therefore makes **no predictive risk claim**. Devscope is a free,
 open-source way to give coding agents inspectable facts: traced fix history,
 recent owners, files that often changed together and import blast radius.
 [Read the result](docs/negative-result.md) or inspect the
