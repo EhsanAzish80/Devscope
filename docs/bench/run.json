@@ -1,0 +1,8 @@
+{
+  "corrected_runner_commit": "62967cf",
+  "date": "2026-12-05",
+  "initial_runner_commit": "626f63f",
+  "invalid_run_reason": "The co-change rate ratio averaged repository ratios instead of reporting the ratio of the displayed pooled rates.",
+  "rankings_identical_after_correction": true,
+  "sampling_seed": 20261204
+}

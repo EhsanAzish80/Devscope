@@ -1,534 +1,305 @@
 {
-  "headline": {
-    "gate_passed": false,
-    "held_out_lift_at_3": [
-      1.3634290925672594,
-      0.0,
-      3.4065237436606735
+  "all_corpus": {
+    "losses": 74,
+    "mean_popt": {
+      "devscope-v2": 0.4508062326701215,
+      "size-only": 0.4389712631938298
+    },
+    "paired_difference": [
+      -0.015639528170487922,
+      -0.04069798461342579,
+      0.003781698285374756
     ],
-    "held_out_repositories_scored": 6,
-    "held_out_v2_vs_size_only": -0.033333333333333326
+    "ties": 936,
+    "wins": 50
   },
-  "methods": {
-    "churn-only": {
-      "held_out_popt": [
-        0.6096968519238244,
-        0.34310294546515024,
-        0.7370936127850507
-      ],
-      "held_out_recall_at_3": [
-        0.41666666666666663,
-        0.0,
-        1.0
-      ],
-      "repositories": {
-        "TanStack/query": 0.3333333333333333,
-        "aio-libs/aiohttp": 1.0,
-        "ansible/ansible": 1.0,
-        "apple/swift-collections": 0.16666666666666666,
-        "apple/swift-nio": 1.0,
-        "axios/axios": 0.23076923076923078,
-        "caddyserver/caddy": 0.0,
-        "docker/compose": 0.30000000000000004,
-        "eslint/eslint": 0.3333333333333333,
-        "go-gitea/gitea": 0.14285714285714285,
-        "gohugoio/hugo": 0.3333333333333333,
-        "hashicorp/terraform": 0.0,
-        "matplotlib/matplotlib": 0.5,
-        "nestjs/nest": 0.0,
-        "nicklockwood/SwiftFormat": 0.5714285714285714,
-        "nodejs/undici": 0.9166666666666666,
-        "numpy/numpy": 0.6428571428571428,
-        "onevcat/Kingfisher": 1.0,
-        "pandas-dev/pandas": 0.75,
-        "prettier/prettier": 0.0,
-        "prometheus/prometheus": 0.8675213675213675,
-        "pydantic/pydantic": 0.16666666666666666,
-        "pytest-dev/pytest": 0.9166666666666667,
-        "python-poetry/poetry": 1.0,
-        "realm/SwiftLint": 0.0,
-        "rust-lang/cargo": 0.0,
-        "scikit-learn/scikit-learn": 1.0,
-        "scrapy/scrapy": 0.5,
-        "sharkdp/bat": 0.0,
-        "sqlalchemy/sqlalchemy": 0.35,
-        "sveltejs/svelte": 0.6666666666666666,
-        "swiftlang/sourcekit-lsp": 0.75,
-        "swiftlang/swift-package-manager": 1.0,
-        "tauri-apps/tauri": 0.5625,
-        "traefik/traefik": 0.0,
-        "vercel/next.js": 0.5,
-        "vitejs/vite": 0.5833333333333333,
-        "vitest-dev/vitest": 0.5657894736842105,
-        "webpack/webpack": 0.5
-      },
-      "repository_popt": {
-        "TanStack/query": 0.4834499712063427,
-        "aio-libs/aiohttp": 0.48148148148148134,
-        "ansible/ansible": 0.5666666666666667,
-        "apple/swift-collections": 0.7686257869703355,
-        "apple/swift-nio": 0.9999999999999998,
-        "axios/axios": 0.0,
-        "caddyserver/caddy": 0.6290322580645161,
-        "docker/compose": 0.3622599783103323,
-        "eslint/eslint": 0.7782101167315175,
-        "go-gitea/gitea": 0.4651256837179208,
-        "gohugoio/hugo": 0.7637540453074436,
-        "hashicorp/terraform": 0.26984786436385944,
-        "matplotlib/matplotlib": 0.4411945812807881,
-        "nestjs/nest": 0.7735849056603773,
-        "nicklockwood/SwiftFormat": 0.2844083944895069,
-        "nodejs/undici": 0.7140186915887836,
-        "numpy/numpy": 0.39357504585596326,
-        "onevcat/Kingfisher": 0.3306451612903226,
-        "pandas-dev/pandas": 0.7857142857142857,
-        "prettier/prettier": 0.6445783132530123,
-        "prometheus/prometheus": 0.5242173946342292,
-        "pydantic/pydantic": 0.09624789624789609,
-        "pytest-dev/pytest": 0.8730101889138131,
-        "python-poetry/poetry": 0.28571428571428564,
-        "realm/SwiftLint": 0.20472440944881912,
-        "rust-lang/cargo": 0.17554346116336866,
-        "scikit-learn/scikit-learn": 0.7104331802626577,
-        "scrapy/scrapy": 0.7511312217194569,
-        "sharkdp/bat": 0.1851851851851848,
-        "sqlalchemy/sqlalchemy": 0.3713986247683473,
-        "sveltejs/svelte": 0.5566037735849056,
-        "swiftlang/sourcekit-lsp": 0.5137254901960784,
-        "swiftlang/swift-package-manager": 0.8442216981132075,
-        "tauri-apps/tauri": 0.6838106370543541,
-        "traefik/traefik": 0.04854368932038819,
-        "vercel/next.js": 0.5903614457831325,
-        "vitejs/vite": 0.36144091945288753,
-        "vitest-dev/vitest": 0.5817759631843308,
-        "webpack/webpack": 0.46180470472923313
-      },
-      "training_popt": [
-        0.4834499712063427,
-        0.3713986247683473,
-        0.5817759631843308
-      ],
-      "training_recall_at_3": [
-        0.5,
-        0.3333333333333333,
-        0.6428571428571428
-      ]
+  "cochange": {
+    "included": {
+      "events": 21395,
+      "misses": 6810,
+      "rate": 0.3182986679130638
     },
-    "devscope-0.3": {
-      "held_out_popt": [
-        0.6025110204754253,
-        0.2879848352289297,
-        0.8942598187311176
-      ],
-      "held_out_recall_at_3": [
-        0.8958333333333333,
-        0.0,
-        1.0
-      ],
-      "repositories": {
-        "TanStack/query": 1.0,
-        "aio-libs/aiohttp": 1.0,
-        "ansible/ansible": 1.0,
-        "apple/swift-collections": 0.19298245614035087,
-        "apple/swift-nio": 1.0,
-        "axios/axios": 1.0,
-        "caddyserver/caddy": 0.0,
-        "docker/compose": 0.5277777777777778,
-        "eslint/eslint": 1.0,
-        "go-gitea/gitea": 0.5,
-        "gohugoio/hugo": 1.0,
-        "hashicorp/terraform": 1.0,
-        "matplotlib/matplotlib": 0.5,
-        "nestjs/nest": 0.0,
-        "nicklockwood/SwiftFormat": 1.0,
-        "nodejs/undici": 0.9523809523809523,
-        "numpy/numpy": 0.525,
-        "onevcat/Kingfisher": 0.0,
-        "pandas-dev/pandas": 0.75,
-        "prettier/prettier": 0.5,
-        "prometheus/prometheus": 1.0,
-        "pydantic/pydantic": 0.8333333333333333,
-        "pytest-dev/pytest": 1.0,
-        "python-poetry/poetry": 1.0,
-        "realm/SwiftLint": 0.0,
-        "rust-lang/cargo": 0.9,
-        "scikit-learn/scikit-learn": 1.0,
-        "scrapy/scrapy": 1.0,
-        "sharkdp/bat": 0.5,
-        "sqlalchemy/sqlalchemy": 0.6836917562724014,
-        "sveltejs/svelte": 0.8,
-        "swiftlang/sourcekit-lsp": 1.0,
-        "swiftlang/swift-package-manager": 1.0,
-        "tauri-apps/tauri": 0.8888888888888888,
-        "traefik/traefik": 0.0,
-        "vercel/next.js": 0.7916666666666666,
-        "vitejs/vite": 1.0,
-        "vitest-dev/vitest": 0.8375,
-        "webpack/webpack": 0.7083333333333333
-      },
-      "repository_popt": {
-        "TanStack/query": 0.7041046540517578,
-        "aio-libs/aiohttp": 0.48148148148148134,
-        "ansible/ansible": 0.5666666666666667,
-        "apple/swift-collections": 0.3511614596696207,
-        "apple/swift-nio": 1.0,
-        "axios/axios": 1.0,
-        "caddyserver/caddy": 0.6290322580645161,
-        "docker/compose": 0.5075604838709675,
-        "eslint/eslint": 0.8754863813229572,
-        "go-gitea/gitea": 0.4211547238703788,
-        "gohugoio/hugo": 1.0,
-        "hashicorp/terraform": 0.27656204506001986,
-        "matplotlib/matplotlib": 0.46798029556650234,
-        "nestjs/nest": 0.08490566037735818,
-        "nicklockwood/SwiftFormat": 0.3085489893137634,
-        "nodejs/undici": 0.843881856540085,
-        "numpy/numpy": 0.2425404944586531,
-        "onevcat/Kingfisher": 0.01451612903225815,
-        "pandas-dev/pandas": 0.65,
-        "prettier/prettier": 0.08378378378378366,
-        "prometheus/prometheus": 0.9683794466403165,
-        "pydantic/pydantic": 0.2603656494067454,
-        "pytest-dev/pytest": 0.5678713203072641,
-        "python-poetry/poetry": 0.3025210084033616,
-        "realm/SwiftLint": 0.0944881889763781,
-        "rust-lang/cargo": 0.24613681442870988,
-        "scikit-learn/scikit-learn": 0.7885196374622352,
-        "scrapy/scrapy": 0.8173076923076922,
-        "sharkdp/bat": 0.3240740740740738,
-        "sqlalchemy/sqlalchemy": 0.4975349728310241,
-        "sveltejs/svelte": 0.584667637069384,
-        "swiftlang/sourcekit-lsp": 0.3764705882352942,
-        "swiftlang/swift-package-manager": 0.8293042452830187,
-        "tauri-apps/tauri": 0.6305418719211824,
-        "traefik/traefik": 0.16117216117216154,
-        "vercel/next.js": 0.5759897828863344,
-        "vitejs/vite": 0.1706121051102164,
-        "vitest-dev/vitest": 0.44018817204301086,
-        "webpack/webpack": 0.5502152080344334
-      },
-      "training_popt": [
-        0.46798029556650234,
-        0.3240740740740738,
-        0.5678713203072641
-      ],
-      "training_recall_at_3": [
-        0.8888888888888888,
-        0.7083333333333333,
-        1.0
-      ]
+    "omitted": {
+      "events": 15704,
+      "misses": 4016,
+      "rate": 0.25573102394294445
     },
-    "devscope-v2": {
-      "held_out_popt": [
-        0.48354178786115953,
-        0.28594107188214407,
-        0.7014563106796116
-      ],
-      "held_out_recall_at_3": [
-        0.9666666666666667,
-        0.0,
-        1.0
-      ],
-      "repositories": {
-        "TanStack/query": 1.0,
-        "aio-libs/aiohttp": 1.0,
-        "ansible/ansible": 1.0,
-        "apple/swift-collections": 0.30701754385964913,
-        "apple/swift-nio": 1.0,
-        "axios/axios": 0.9230769230769231,
-        "caddyserver/caddy": 0.0,
-        "docker/compose": 1.0,
-        "eslint/eslint": 1.0,
-        "go-gitea/gitea": 0.8285714285714285,
-        "gohugoio/hugo": 1.0,
-        "hashicorp/terraform": 1.0,
-        "matplotlib/matplotlib": 0.5,
-        "nestjs/nest": 0.0,
-        "nicklockwood/SwiftFormat": 1.0,
-        "nodejs/undici": 1.0,
-        "numpy/numpy": 1.0,
-        "onevcat/Kingfisher": 0.0,
-        "pandas-dev/pandas": 0.5,
-        "prettier/prettier": 1.0,
-        "prometheus/prometheus": 1.0,
-        "pydantic/pydantic": 0.8333333333333333,
-        "pytest-dev/pytest": 1.0,
-        "python-poetry/poetry": 1.0,
-        "realm/SwiftLint": 0.0,
-        "rust-lang/cargo": 1.0,
-        "scikit-learn/scikit-learn": 1.0,
-        "scrapy/scrapy": 1.0,
-        "sharkdp/bat": 1.0,
-        "sqlalchemy/sqlalchemy": 0.9336917562724014,
-        "sveltejs/svelte": 0.9333333333333333,
-        "swiftlang/sourcekit-lsp": 1.0,
-        "swiftlang/swift-package-manager": 1.0,
-        "tauri-apps/tauri": 1.0,
-        "traefik/traefik": 0.0,
-        "vercel/next.js": 0.9333333333333333,
-        "vitejs/vite": 1.0,
-        "vitest-dev/vitest": 0.9767441860465116,
-        "webpack/webpack": 1.0
-      },
-      "repository_popt": {
-        "TanStack/query": 0.8467448105271371,
-        "aio-libs/aiohttp": 0.48148148148148134,
-        "ansible/ansible": 0.20439560439560442,
-        "apple/swift-collections": 0.1584017454330307,
-        "apple/swift-nio": 0.23826714801444032,
-        "axios/axios": 1.0,
-        "caddyserver/caddy": 0.20967741935483872,
-        "docker/compose": 0.6471258876847632,
-        "eslint/eslint": 0.9999999999999982,
-        "go-gitea/gitea": 0.3773745534670987,
-        "gohugoio/hugo": 0.9029126213592232,
-        "hashicorp/terraform": 0.22064237008754378,
-        "matplotlib/matplotlib": 0.5982142857142856,
-        "nestjs/nest": 0.08490566037735818,
-        "nicklockwood/SwiftFormat": 0.7676709154113557,
-        "nodejs/undici": 0.843881856540085,
-        "numpy/numpy": 0.6155547419846592,
-        "onevcat/Kingfisher": 0.0,
-        "pandas-dev/pandas": 0.44094488188976383,
-        "prettier/prettier": 0.17021276595744678,
-        "prometheus/prometheus": 1.0,
-        "pydantic/pydantic": 0.5079846970257932,
-        "pytest-dev/pytest": 0.28336211785327636,
-        "python-poetry/poetry": 0.3025210084033616,
-        "realm/SwiftLint": 0.3622047244094494,
-        "rust-lang/cargo": 0.3724014336917561,
-        "scikit-learn/scikit-learn": 0.48560209424083767,
-        "scrapy/scrapy": 0.4813903796461936,
-        "sharkdp/bat": 0.44444444444444414,
-        "sqlalchemy/sqlalchemy": 0.6085200689485416,
-        "sveltejs/svelte": 0.592885375494071,
-        "swiftlang/sourcekit-lsp": 0.4207568377669542,
-        "swiftlang/swift-package-manager": 0.8774180523437214,
-        "tauri-apps/tauri": 0.5654320987654322,
-        "traefik/traefik": 0.16857142857142848,
-        "vercel/next.js": 0.4999999999999999,
-        "vitejs/vite": 0.2528622087132726,
-        "vitest-dev/vitest": 0.3797001630249931,
-        "webpack/webpack": 0.5115248786688723
-      },
-      "training_popt": [
-        0.44444444444444414,
-        0.3724014336917561,
-        0.592885375494071
-      ],
-      "training_recall_at_3": [
-        1.0,
-        0.9336917562724014,
-        1.0
-      ]
+    "omitted_vs_included_rate_ratio": [
+      0.8034310216239788,
+      0.6523862402877804,
+      0.9672887693467238
+    ],
+    "paired_repositories": 48,
+    "paired_repository_rate_difference": [
+      -0.04512478798950829,
+      -0.06776366676782057,
+      -0.02355535187025816
+    ]
+  },
+  "primary_gate": {
+    "held_out_repositories_scored": 7,
+    "metric": "held-out file-level Recall@3, devscope-v2 minus size-only",
+    "paired_difference": [
+      0.0031547619047619054,
+      -0.03703185328185328,
+      0.05119851994851995
+    ],
+    "passed": false
+  },
+  "protocol": {
+    "max_units_per_repo": 40,
+    "seed": 20261204
+  },
+  "units_per_repo": {
+    "BurntSushi/ripgrep": {
+      "eligible": 0,
+      "holdout": 1,
+      "sampled": 0
     },
-    "random": {
-      "held_out_popt": [
-        0.5,
-        0.5,
-        0.5
-      ],
-      "held_out_recall_at_3": [
-        0.29634146341463413,
-        0.1,
-        0.7475
-      ],
-      "repositories": {
-        "TanStack/query": 0.32999999999999996,
-        "aio-libs/aiohttp": 0.85,
-        "ansible/ansible": 0.745,
-        "apple/swift-collections": 0.10570175438596491,
-        "apple/swift-nio": 0.54,
-        "axios/axios": 0.5692307692307693,
-        "caddyserver/caddy": 0.14,
-        "docker/compose": 0.405,
-        "eslint/eslint": 0.4,
-        "go-gitea/gitea": 0.3335,
-        "gohugoio/hugo": 0.24,
-        "hashicorp/terraform": 0.255,
-        "matplotlib/matplotlib": 0.42000000000000004,
-        "nestjs/nest": 0.35,
-        "nicklockwood/SwiftFormat": 0.525,
-        "nodejs/undici": 0.5995,
-        "numpy/numpy": 0.4805,
-        "onevcat/Kingfisher": 0.56,
-        "pandas-dev/pandas": 0.3189130434782609,
-        "prettier/prettier": 0.4,
-        "prometheus/prometheus": 0.5433695652173913,
-        "pydantic/pydantic": 0.65,
-        "pytest-dev/pytest": 0.37,
-        "python-poetry/poetry": 0.59,
-        "realm/SwiftLint": 0.06,
-        "rust-lang/cargo": 0.5072857142857143,
-        "scikit-learn/scikit-learn": 0.645,
-        "scrapy/scrapy": 0.36,
-        "sharkdp/bat": 0.355,
-        "sqlalchemy/sqlalchemy": 0.405,
-        "sveltejs/svelte": 0.5,
-        "swiftlang/sourcekit-lsp": 0.32166666666666666,
-        "swiftlang/swift-package-manager": 0.42,
-        "tauri-apps/tauri": 0.383,
-        "traefik/traefik": 0.19,
-        "vercel/next.js": 0.3526829268292683,
-        "vitejs/vite": 0.635,
-        "vitest-dev/vitest": 0.4216666666666667,
-        "webpack/webpack": 0.4244117647058824
-      },
-      "repository_popt": {
-        "TanStack/query": 0.5,
-        "aio-libs/aiohttp": 0.5,
-        "ansible/ansible": 0.5,
-        "apple/swift-collections": 0.5,
-        "apple/swift-nio": 0.5,
-        "axios/axios": 0.5,
-        "caddyserver/caddy": 0.5,
-        "docker/compose": 0.5,
-        "eslint/eslint": 0.5,
-        "go-gitea/gitea": 0.5,
-        "gohugoio/hugo": 0.5,
-        "hashicorp/terraform": 0.5,
-        "matplotlib/matplotlib": 0.5,
-        "nestjs/nest": 0.5,
-        "nicklockwood/SwiftFormat": 0.5,
-        "nodejs/undici": 0.5,
-        "numpy/numpy": 0.5,
-        "onevcat/Kingfisher": 0.5,
-        "pandas-dev/pandas": 0.5,
-        "prettier/prettier": 0.5,
-        "prometheus/prometheus": 0.5,
-        "pydantic/pydantic": 0.5,
-        "pytest-dev/pytest": 0.5,
-        "python-poetry/poetry": 0.5,
-        "realm/SwiftLint": 0.5,
-        "rust-lang/cargo": 0.5,
-        "scikit-learn/scikit-learn": 0.5,
-        "scrapy/scrapy": 0.5,
-        "sharkdp/bat": 0.5,
-        "sqlalchemy/sqlalchemy": 0.5,
-        "sveltejs/svelte": 0.5,
-        "swiftlang/sourcekit-lsp": 0.5,
-        "swiftlang/swift-package-manager": 0.5,
-        "tauri-apps/tauri": 0.5,
-        "traefik/traefik": 0.5,
-        "vercel/next.js": 0.5,
-        "vitejs/vite": 0.5,
-        "vitest-dev/vitest": 0.5,
-        "webpack/webpack": 0.5
-      },
-      "training_popt": [
-        0.5,
-        0.5,
-        0.5
-      ],
-      "training_recall_at_3": [
-        0.42,
-        0.383,
-        0.5
-      ]
+    "TanStack/query": {
+      "eligible": 69,
+      "holdout": 0,
+      "sampled": 40
     },
-    "size-only": {
-      "held_out_popt": [
-        0.5875589915343415,
-        0.2315849631699265,
-        0.9514563106796117
-      ],
-      "held_out_recall_at_3": [
-        1.0,
-        0.0,
-        1.0
-      ],
-      "repositories": {
-        "TanStack/query": 1.0,
-        "aio-libs/aiohttp": 1.0,
-        "ansible/ansible": 1.0,
-        "apple/swift-collections": 0.30701754385964913,
-        "apple/swift-nio": 1.0,
-        "axios/axios": 0.8461538461538461,
-        "caddyserver/caddy": 0.0,
-        "docker/compose": 1.0,
-        "eslint/eslint": 1.0,
-        "go-gitea/gitea": 0.9222222222222223,
-        "gohugoio/hugo": 1.0,
-        "hashicorp/terraform": 1.0,
-        "matplotlib/matplotlib": 1.0,
-        "nestjs/nest": 0.0,
-        "nicklockwood/SwiftFormat": 1.0,
-        "nodejs/undici": 1.0,
-        "numpy/numpy": 1.0,
-        "onevcat/Kingfisher": 0.0,
-        "pandas-dev/pandas": 0.5,
-        "prettier/prettier": 1.0,
-        "prometheus/prometheus": 1.0,
-        "pydantic/pydantic": 0.8333333333333333,
-        "pytest-dev/pytest": 1.0,
-        "python-poetry/poetry": 1.0,
-        "realm/SwiftLint": 0.0,
-        "rust-lang/cargo": 1.0,
-        "scikit-learn/scikit-learn": 1.0,
-        "scrapy/scrapy": 1.0,
-        "sharkdp/bat": 1.0,
-        "sqlalchemy/sqlalchemy": 0.7336917562724015,
-        "sveltejs/svelte": 0.9722222222222222,
-        "swiftlang/sourcekit-lsp": 1.0,
-        "swiftlang/swift-package-manager": 1.0,
-        "tauri-apps/tauri": 0.8973684210526316,
-        "traefik/traefik": 0.0,
-        "vercel/next.js": 1.0,
-        "vitejs/vite": 1.0,
-        "vitest-dev/vitest": 0.884151593453919,
-        "webpack/webpack": 1.0
-      },
-      "repository_popt": {
-        "TanStack/query": 0.891509433962264,
-        "aio-libs/aiohttp": 1.0,
-        "ansible/ansible": 0.20439560439560442,
-        "apple/swift-collections": 0.1897973522668448,
-        "apple/swift-nio": 0.23826714801444032,
-        "axios/axios": 1.0,
-        "caddyserver/caddy": 0.27419354838709675,
-        "docker/compose": 0.501587520456335,
-        "eslint/eslint": 0.9999999999999982,
-        "go-gitea/gitea": 0.37865990051080045,
-        "gohugoio/hugo": 0.9029126213592232,
-        "hashicorp/terraform": 0.23505758001730115,
-        "matplotlib/matplotlib": 0.27955665024630527,
-        "nestjs/nest": 0.08490566037735818,
-        "nicklockwood/SwiftFormat": 0.44358974358974346,
-        "nodejs/undici": 0.9420560747663531,
-        "numpy/numpy": 0.4634934897153653,
-        "onevcat/Kingfisher": 0.014516129032258037,
-        "pandas-dev/pandas": 0.431972789115646,
-        "prettier/prettier": 0.9999999999999998,
-        "prometheus/prometheus": 0.8880484114977307,
-        "pydantic/pydantic": 0.5079846970257932,
-        "pytest-dev/pytest": 0.2494267079635476,
-        "python-poetry/poetry": 0.3025210084033616,
-        "realm/SwiftLint": 0.1889763779527562,
-        "rust-lang/cargo": 0.6597459745974598,
-        "scikit-learn/scikit-learn": 0.6858638743455492,
-        "scrapy/scrapy": 0.5511578215066587,
-        "sharkdp/bat": 0.44444444444444414,
-        "sqlalchemy/sqlalchemy": 0.6457275888253942,
-        "sveltejs/svelte": 0.4115720524017468,
-        "swiftlang/sourcekit-lsp": 0.6299019607843142,
-        "swiftlang/swift-package-manager": 0.9010938589729469,
-        "tauri-apps/tauri": 0.3840294405333837,
-        "traefik/traefik": 0.21285714285714277,
-        "vercel/next.js": 0.48925410872313396,
-        "vitejs/vite": 0.21946674311926612,
-        "vitest-dev/vitest": 0.33814968814968827,
-        "webpack/webpack": 0.5223709217611657
-      },
-      "training_popt": [
-        0.44358974358974346,
-        0.33814968814968827,
-        0.5223709217611657
-      ],
-      "training_recall_at_3": [
-        1.0,
-        0.9222222222222223,
-        1.0
-      ]
+    "Textualize/rich": {
+      "eligible": 0,
+      "holdout": 0,
+      "sampled": 0
+    },
+    "aio-libs/aiohttp": {
+      "eligible": 16,
+      "holdout": 1,
+      "sampled": 16
+    },
+    "ansible/ansible": {
+      "eligible": 15,
+      "holdout": 0,
+      "sampled": 15
+    },
+    "apple/swift-collections": {
+      "eligible": 3,
+      "holdout": 0,
+      "sampled": 3
+    },
+    "apple/swift-nio": {
+      "eligible": 12,
+      "holdout": 0,
+      "sampled": 12
+    },
+    "axios/axios": {
+      "eligible": 3,
+      "holdout": 0,
+      "sampled": 3
+    },
+    "caddyserver/caddy": {
+      "eligible": 13,
+      "holdout": 1,
+      "sampled": 13
+    },
+    "clap-rs/clap": {
+      "eligible": 19,
+      "holdout": 0,
+      "sampled": 19
+    },
+    "docker/compose": {
+      "eligible": 34,
+      "holdout": 0,
+      "sampled": 34
+    },
+    "eslint/eslint": {
+      "eligible": 21,
+      "holdout": 0,
+      "sampled": 21
+    },
+    "expressjs/express": {
+      "eligible": 1,
+      "holdout": 0,
+      "sampled": 1
+    },
+    "gin-gonic/gin": {
+      "eligible": 0,
+      "holdout": 1,
+      "sampled": 0
+    },
+    "go-gitea/gitea": {
+      "eligible": 291,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "gohugoio/hugo": {
+      "eligible": 43,
+      "holdout": 1,
+      "sampled": 40
+    },
+    "hashicorp/terraform": {
+      "eligible": 59,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "matplotlib/matplotlib": {
+      "eligible": 13,
+      "holdout": 0,
+      "sampled": 13
+    },
+    "mitmproxy/mitmproxy": {
+      "eligible": 4,
+      "holdout": 0,
+      "sampled": 4
+    },
+    "nestjs/nest": {
+      "eligible": 9,
+      "holdout": 0,
+      "sampled": 9
+    },
+    "nicklockwood/SwiftFormat": {
+      "eligible": 27,
+      "holdout": 0,
+      "sampled": 27
+    },
+    "nodejs/undici": {
+      "eligible": 50,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "numpy/numpy": {
+      "eligible": 65,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "onevcat/Kingfisher": {
+      "eligible": 4,
+      "holdout": 0,
+      "sampled": 4
+    },
+    "pallets/flask": {
+      "eligible": 1,
+      "holdout": 1,
+      "sampled": 1
+    },
+    "pandas-dev/pandas": {
+      "eligible": 32,
+      "holdout": 0,
+      "sampled": 32
+    },
+    "prettier/prettier": {
+      "eligible": 14,
+      "holdout": 0,
+      "sampled": 14
+    },
+    "prometheus/prometheus": {
+      "eligible": 52,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "psf/requests": {
+      "eligible": 0,
+      "holdout": 0,
+      "sampled": 0
+    },
+    "pydantic/pydantic": {
+      "eligible": 26,
+      "holdout": 0,
+      "sampled": 26
+    },
+    "pytest-dev/pytest": {
+      "eligible": 17,
+      "holdout": 0,
+      "sampled": 17
+    },
+    "python-poetry/poetry": {
+      "eligible": 9,
+      "holdout": 0,
+      "sampled": 9
+    },
+    "rayon-rs/rayon": {
+      "eligible": 0,
+      "holdout": 0,
+      "sampled": 0
+    },
+    "realm/SwiftLint": {
+      "eligible": 18,
+      "holdout": 1,
+      "sampled": 18
+    },
+    "rust-lang/cargo": {
+      "eligible": 67,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "scikit-learn/scikit-learn": {
+      "eligible": 37,
+      "holdout": 1,
+      "sampled": 37
+    },
+    "scrapy/scrapy": {
+      "eligible": 12,
+      "holdout": 0,
+      "sampled": 12
+    },
+    "serde-rs/serde": {
+      "eligible": 0,
+      "holdout": 1,
+      "sampled": 0
+    },
+    "sharkdp/bat": {
+      "eligible": 5,
+      "holdout": 0,
+      "sampled": 5
+    },
+    "sqlalchemy/sqlalchemy": {
+      "eligible": 10,
+      "holdout": 0,
+      "sampled": 10
+    },
+    "sveltejs/svelte": {
+      "eligible": 336,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "swiftlang/sourcekit-lsp": {
+      "eligible": 90,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "swiftlang/swift-package-manager": {
+      "eligible": 74,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "swiftlang/swift-syntax": {
+      "eligible": 25,
+      "holdout": 0,
+      "sampled": 25
+    },
+    "tauri-apps/tauri": {
+      "eligible": 177,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "traefik/traefik": {
+      "eligible": 20,
+      "holdout": 0,
+      "sampled": 20
+    },
+    "vercel/next.js": {
+      "eligible": 811,
+      "holdout": 1,
+      "sampled": 40
+    },
+    "vitejs/vite": {
+      "eligible": 82,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "vitest-dev/vitest": {
+      "eligible": 200,
+      "holdout": 0,
+      "sampled": 40
+    },
+    "webpack/webpack": {
+      "eligible": 139,
+      "holdout": 0,
+      "sampled": 40
     }
   }
 }
