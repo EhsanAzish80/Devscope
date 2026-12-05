@@ -318,13 +318,7 @@ def summarize_cochange(rows: Sequence[CochangeResult]) -> dict[str, Any]:
     included_all = [row for row in rows if row.included]
     omitted_rate = statistics.fmean(float(row.fixed_within_30d) for row in omitted_all) if omitted_all else 0.0
     included_rate = statistics.fmean(float(row.fixed_within_30d) for row in included_all) if included_all else 0.0
-    ratio_pairs = {
-        repo: values for repo, values in paired.items() if values[0][1] > 0
-    }
-    ratio_ci = stratified_paired_ci(
-        ratio_pairs,
-        transform=lambda values: statistics.fmean(left / right for left, right in values),
-    )
+    ratio_ci = _stratified_rate_ratio(grouped)
     return {
         "omitted": {"events": len(omitted_all), "misses": sum(row.fixed_within_30d for row in omitted_all), "rate": omitted_rate},
         "included": {"events": len(included_all), "misses": sum(row.fixed_within_30d for row in included_all), "rate": included_rate},
@@ -332,6 +326,51 @@ def summarize_cochange(rows: Sequence[CochangeResult]) -> dict[str, Any]:
         "paired_repository_rate_difference": stratified_paired_ci(paired),
         "paired_repositories": len(paired),
     }
+
+
+def _stratified_rate_ratio(
+    grouped: Mapping[str, Sequence[CochangeResult]],
+    *,
+    samples: int = 10_000,
+    seed: int = P3B_SEED,
+) -> tuple[float, float, float]:
+    """Bootstrap the pooled omitted/included miss-rate ratio by repository."""
+    omitted = [row for rows in grouped.values() for row in rows if not row.included]
+    included = [row for rows in grouped.values() for row in rows if row.included]
+    if not omitted or not included:
+        return (0.0, 0.0, 0.0)
+    included_rate = statistics.fmean(float(row.fixed_within_30d) for row in included)
+    point = (
+        statistics.fmean(float(row.fixed_within_30d) for row in omitted) / included_rate
+        if included_rate > 0
+        else 0.0
+    )
+    repos = sorted(grouped)
+    counts = {
+        repo: (
+            sum(row.fixed_within_30d for row in rows if not row.included),
+            sum(not row.included for row in rows),
+            sum(row.fixed_within_30d for row in rows if row.included),
+            sum(row.included for row in rows),
+        )
+        for repo, rows in grouped.items()
+    }
+    rng = random.Random(seed)
+    boot: list[float] = []
+    for _ in range(samples):
+        selected = [counts[repo] for repo in rng.choices(repos, k=len(repos))]
+        omitted_misses = sum(item[0] for item in selected)
+        omitted_events = sum(item[1] for item in selected)
+        included_misses = sum(item[2] for item in selected)
+        included_events = sum(item[3] for item in selected)
+        if omitted_events and included_events and included_misses:
+            boot.append(
+                (omitted_misses / omitted_events) / (included_misses / included_events)
+            )
+    if not boot:
+        return (point, 0.0, 0.0)
+    boot.sort()
+    return point, boot[int(0.025 * (len(boot) - 1))], boot[int(0.975 * (len(boot) - 1))]
 
 
 def write_p3b_artifacts(
