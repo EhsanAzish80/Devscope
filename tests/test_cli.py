@@ -3,10 +3,11 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import pytest
 from click.testing import CliRunner
 
 from devscope import __version__
-from devscope.cli import cli
+from devscope.cli import cli, main
 
 
 class TestCLI:
@@ -65,3 +66,9 @@ class TestCLI:
         result = runner.invoke(cli, ["--version"])
         assert result.exit_code == 0
         assert __version__ in result.output
+
+    def test_console_entry_preserves_explicit_exit_code(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(cli, "main", lambda **_kwargs: 2)
+        with pytest.raises(SystemExit) as error:
+            main()
+        assert error.value.code == 2

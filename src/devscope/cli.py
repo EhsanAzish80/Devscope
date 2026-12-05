@@ -1256,7 +1256,9 @@ def main() -> None:
     """Entry point for the CLI."""
     arguments = sys.argv[1:]
     try:
-        cli.main(args=arguments, standalone_mode=False)
+        exit_code = cli.main(args=arguments, standalone_mode=False)
+        if isinstance(exit_code, int) and exit_code:
+            raise SystemExit(exit_code)
     except click.UsageError as error:
         if "check" in arguments:
             return

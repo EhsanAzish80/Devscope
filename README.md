@@ -24,7 +24,7 @@ recent owners, files that often changed together and import blast radius.
 [methodology and raw paired data](docs/methodology.md).
 
 ```bash
-pipx install devscope==0.4.0
+pipx install devscope==0.4.1
 devscope demo
 ```
 
@@ -128,7 +128,7 @@ jobs:
       - uses: EhsanAzish80/devscope-action@v1.4.0
         with:
           review: 'true'
-          devscope-version: '0.4.0'
+          devscope-version: '0.4.1'
 ```
 
 The Action updates one bot comment and uploads HTML, JSON and Markdown artifacts.
@@ -158,7 +158,7 @@ comment is skipped. For summary-only reporting, use the [read-only CLI workflow]
 [All commands](https://github.com/EhsanAzish80/Devscope/blob/main/docs/commands.md) · [Changelog](https://github.com/EhsanAzish80/Devscope/blob/main/CHANGELOG.md)
 
 Without pipx, use a virtual environment: `python3 -m venv .venv`, activate it, then
-`python -m pip install devscope==0.4.0`. On macOS/Linux activation is
+`python -m pip install devscope==0.4.1`. On macOS/Linux activation is
 `source .venv/bin/activate`; on Windows PowerShell use `.venv\Scripts\Activate.ps1`.
 
 For development: `uv sync --all-extras`, `uv run pytest`, `uv run ruff check src/devscope tests`
