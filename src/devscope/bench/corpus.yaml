@@ -1,22 +1,23 @@
 {
   "schema_version": 1,
-  "status": "proposal-awaiting-approval",
+  "status": "approved",
   "pinned_at": "2026-12-04",
   "history_window_commits": 5000,
+  "benchmark_max_commits": 100000,
   "fix_sample_seed": "sha256(repo)",
   "holdout": {
     "seed": 20261204,
     "size": 10,
     "repositories": [
       "aio-libs/aiohttp",
+      "BurntSushi/ripgrep",
       "caddyserver/caddy",
-      "clap-rs/clap",
-      "go-gitea/gitea",
-      "hashicorp/terraform",
+      "gin-gonic/gin",
+      "gohugoio/hugo",
       "pallets/flask",
-      "rayon-rs/rayon",
       "realm/SwiftLint",
       "scikit-learn/scikit-learn",
+      "serde-rs/serde",
       "vercel/next.js"
     ]
   },
@@ -63,9 +64,9 @@
     {"repo":"apple/swift-nio","sha":"5f7d2719adbfb1b53cf5e733aa5952e20398b130","branch":"main","language":"Swift","commit_count":3105,"merge_styles":["squash","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1072,"sample_size":20,"real_fixes":19}},
     {"repo":"onevcat/Kingfisher","sha":"e46d4dcfc4279a2d2ab92b8ff69595a7ce77144b","branch":"master","language":"Swift","commit_count":3662,"merge_styles":["merge"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1991,"sample_size":20,"real_fixes":17}},
     {"repo":"realm/SwiftLint","sha":"a272b909774cbeec37f71d31295ff2b718f8ecbd","branch":"main","language":"Swift","commit_count":7688,"merge_styles":["squash"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1528,"sample_size":20,"real_fixes":19}},
-    {"repo":"Moya/Moya","sha":"24c26671a2f0fc26b53c9fa2410c97987fb0f05a","branch":"master","language":"Swift","commit_count":3475,"merge_styles":["merge"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1096,"sample_size":20,"real_fixes":17}},
-    {"repo":"Quick/Quick","sha":"2b4547b230e94d84320724fd6df65e418b058be2","branch":"main","language":"Swift","commit_count":2197,"merge_styles":["merge"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.0719,"sample_size":20,"real_fixes":17}},
-    {"repo":"ReactiveX/RxSwift","sha":"3e33f90c1bcd3cdea25bdb49bd4a594a50c3ab84","branch":"main","language":"Swift","commit_count":3758,"merge_styles":["squash","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1629,"sample_size":20,"real_fixes":16}},
+    {"repo":"swiftlang/sourcekit-lsp","sha":"0f328e45b1bba45ad6e97ae535dade8722c6edb2","branch":"main","language":"Swift","commit_count":4909,"window_commits":3075,"merge_styles":["merge"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1014,"sample_size":20,"real_fixes":15}},
+    {"repo":"swiftlang/swift-package-manager","sha":"9997f60c212707745c3e1c6fcbb8089a76042bb6","branch":"main","language":"Swift","commit_count":9394,"window_commits":2107,"merge_styles":["merge","squash","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1336,"sample_size":20,"real_fixes":17}},
+    {"repo":"apple/swift-collections","sha":"1fafba0208bc3daf47ecd707fc41d2f40c4337e7","branch":"main","language":"Swift","commit_count":2276,"window_commits":1317,"merge_styles":["merge","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1366,"sample_size":20,"real_fixes":18}},
     {"repo":"nicklockwood/SwiftFormat","sha":"d5ca3e440886ea8b3d5b405928b1dae5e80d7ce2","branch":"main","language":"Swift","commit_count":3141,"merge_styles":["squash","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":["formatter-project: verify mass formatting commits are ignored"],"fix_audit":{"match_rate":0.3684,"sample_size":20,"real_fixes":19}},
 
     {"repo":"BurntSushi/ripgrep","sha":"3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f","branch":"master","language":"Rust","commit_count":2381,"merge_styles":["squash","rebase"],"single_project":true,"vendored_generated_percent":0.0,"history_flags":[],"fix_audit":{"match_rate":0.1004,"sample_size":20,"real_fixes":18}},

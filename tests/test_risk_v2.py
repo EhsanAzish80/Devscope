@@ -70,6 +70,7 @@ def scripted_repo(tmp_path: Path) -> Path:
     git(repo, "switch", "-q", "-c", "feature")
     (repo / "billing/service.py").write_text(
         "def charge():\n    return 'right'\n\nCOUNT = 500\nEXTRA = True\n"
+        + "".join(f"VALUE_{number} = {number}\n" for number in range(100))
     )
     commit_at(
         repo,
@@ -91,15 +92,15 @@ def test_golden_evidence_json_on_scripted_repo(tmp_path: Path, monkeypatch: Any)
     assert actual == expected
     defect = next(item for item in actual[0]["evidence"] if item["kind"] == "defect_history")
     assert len(defect["refs"][0]) == 7
-    assert actual[0]["context"]["ai_authored_lines"] == 2
+    assert actual[0]["context"]["ai_authored_lines"] == 102
     assert all(item["weight"] > 0 for item in actual[0]["evidence"])
     assert all(item["weight"] < 0 for item in actual[0]["mitigating"])
     markdown = report_markdown(report)
     html = report_html(report)
     assert "Mitigating factors" not in markdown
-    assert "PR changes +2/−1 lines" not in markdown
+    assert "PR changes +102/−1 lines" in markdown
     assert "<summary>Mitigating factors</summary>" in html
-    assert "PR changes +2/−1 lines" in html
+    assert "recent changes weighted higher" in html
 
 
 def test_500_file_features_are_under_two_seconds(tmp_path: Path) -> None:
@@ -213,7 +214,7 @@ def test_zero_valued_non_events_are_not_evidence(tmp_path: Path) -> None:
 
 def test_global_score_is_monotonic_in_raw_score(tmp_path: Path) -> None:
     with IndexStore(tmp_path / "index.sqlite") as store:
-        assert not RiskModel().fitted
+        assert RiskModel().fitted
         features = pr_features(
             store.connection,
             "app.py",
