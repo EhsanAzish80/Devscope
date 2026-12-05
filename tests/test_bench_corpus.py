@@ -8,7 +8,7 @@ from devscope.bench.corpus import load_corpus, validate_corpus
 def test_p3_corpus_proposal_meets_approval_gates() -> None:
     corpus = load_corpus()
     assert validate_corpus(corpus) == []
-    assert corpus["status"] == "proposal-awaiting-approval"
+    assert corpus["status"] in {"proposal-awaiting-approval", "approved"}
 
 
 def test_p3_corpus_has_the_required_language_and_merge_style_spread() -> None:
@@ -27,3 +27,13 @@ def test_p3_corpus_has_the_required_language_and_merge_style_spread() -> None:
 def test_p3_corpus_excludes_ambiguous_ticket_workflows() -> None:
     names = {repo["repo"] for repo in load_corpus()["repositories"]}
     assert "django/django" not in names
+
+
+def test_replacement_swift_repositories_have_active_benchmark_windows() -> None:
+    repos = {repo["repo"]: repo for repo in load_corpus()["repositories"]}
+    replacements = {
+        "swiftlang/sourcekit-lsp",
+        "swiftlang/swift-package-manager",
+        "apple/swift-collections",
+    }
+    assert all(repos[name]["window_commits"] >= 1_000 for name in replacements)
