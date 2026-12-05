@@ -1129,12 +1129,14 @@ def demo(output_format: str, output: Path | None) -> None:
 
 @cli.command(name="bench")
 @click.option("--corpus", "run_approved_corpus", is_flag=True)
+@click.option("--p3b", "run_frozen_p3b", is_flag=True)
 @click.option("--repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--clone-root", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option("--cache-dir", type=click.Path(file_okay=False, path_type=Path), required=True)
 @click.option("--output", type=click.Path(file_okay=False, path_type=Path), required=True)
 def bench_command(
     run_approved_corpus: bool,
+    run_frozen_p3b: bool,
     repo: Path | None,
     clone_root: Path | None,
     cache_dir: Path,
@@ -1144,22 +1146,18 @@ def bench_command(
     from devscope.bench.fit import fit_global, write_weights
     from devscope.bench.replay import replay_repository
     from devscope.bench.report import evaluate, summary, write_artifacts
-    from devscope.bench.runner import run_corpus
+    from devscope.bench.runner import run_corpus, run_p3b
     from devscope.index.git_reader import GitReader
     from devscope.index.incremental import RepositoryIndexer
 
-    if run_approved_corpus == (repo is not None):
-        raise click.UsageError("Choose exactly one of --corpus or --repo")
+    if sum((run_approved_corpus, run_frozen_p3b, repo is not None)) != 1:
+        raise click.UsageError("Choose exactly one of --corpus, --p3b or --repo")
     output.mkdir(parents=True, exist_ok=True)
-    if run_approved_corpus:
+    if run_approved_corpus or run_frozen_p3b:
         if clone_root is None:
-            raise click.UsageError("--corpus requires --clone-root")
-        report = run_corpus(
-            clone_root,
-            cache_dir,
-            output,
-            Path(__file__).with_name("risk") / "weights.json",
-        )
+            raise click.UsageError("--corpus and --p3b require --clone-root")
+        runner = run_p3b if run_frozen_p3b else run_corpus
+        report = runner(clone_root, cache_dir, output, Path(__file__).with_name("risk") / "weights.json")
     else:
         assert repo is not None
         os.environ["DEVSCOPE_CACHE_DIR"] = str(cache_dir)
