@@ -8,28 +8,15 @@ Merge base `1111111111111111111111111111111111111111` → head `2222222222222222
 
 ### 1. ` billing/service.py `
 
-635 lines · touched in 12 analyzed target-history commits
-
 - **new / large-file**: 635 lines exceeds the configured 500-line review threshold
 - **new / uncovered-added-lines**: 12 added executable lines have zero hits in the supplied report
-- Check interactions with ` billing/models.py ` (6 observed co-changes).
 
 ### 2. ` auth/session.py `
 
-148 lines · touched in 3 analyzed target-history commits
-
-- Inspect the changed behavior and its tests; no configured warning was triggered.
 
 ### Supplied patch coverage
 
 93.4% of mapped added executable lines covered; 12 zero-hit lines; 0 added lines absent from the report (may include non-executable lines).
-
-### History-aware hotspots
-
-Ranked by file lines × observed target-history commits (an attention heuristic).
-
-- ` billing/service.py `: 635 lines × 12 commits
-- ` billing/models.py `: 210 lines × 6 commits
 
 ### Package summary
 

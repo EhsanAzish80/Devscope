@@ -7,7 +7,7 @@
 ┃                                                                         ┃
 ┃                                                                         ┃
 ┃              ┌─────────────────────────────────────────┐                ┃
-┃              │ Devscope: B · Low risk · Easy          │                ┃
+┃              │ Local Git context for coding agents    │                ┃
 ┃              │ onboarding · 0.06s ⚡                   │                ┃
 ┃              └─────────────────────────────────────────┘                ┃
 ┃                                                                         ┃
@@ -40,7 +40,7 @@ TEXT LAYOUT:
 
 3. Sample Output Box
    - Position: Center-bottom (480px from top)
-   - Content: "Devscope: B · Low risk · Easy onboarding · 0.06s ⚡"
+   - Content: "Local Git history · private · read-only · fast"
    - Font: Monospace, ~38px
    - Color: #79c0ff (light blue)
    - Background: Semi-transparent box (#1a1f3a with 60% opacity)

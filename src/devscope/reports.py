@@ -66,10 +66,6 @@ def report_markdown(report: dict[str, Any], repo_url: str | None = None) -> str:
             "",
             f"Merge base `{report['base_commit']}` → head `{report['head_commit']}`",
             "",
-            "**uncalibrated weights**"
-            if not report.get("model", {}).get("fitted", False)
-            else "**fitted weights**",
-            "",
             f"**{report['new_warnings']} new warnings** · {report['changed_source_files']} changed source files · {report['history']['commits_analyzed']} target-history commits analyzed",
             "",
         ]
@@ -81,18 +77,12 @@ def report_markdown(report: dict[str, Any], repo_url: str | None = None) -> str:
             lines += [
                 f"### {index}. {label}",
                 "",
-                f"Risk **{item['risk']:.2f}** · {item['calibration']} calibration",
-                "",
             ]
             if item["findings"]:
                 lines += [
                     f"- **{finding['status']} / {finding['rule']}**: {text(finding['message'])}"
                     for finding in item["findings"]
                 ]
-            lines += [
-                f"- **{text(evidence['kind'])} ({evidence['weight']:+.3f})**: {text(evidence['text'])}"
-                for evidence in item["evidence"]
-            ]
             lines.append("")
         if not report["checklist"]:
             lines += ["No changed source files in the selected scope.", ""]
@@ -133,12 +123,7 @@ def report_html(report: dict[str, Any], repo_url: str | None = None) -> str:
         title = "Demo · " + title
     cards = []
     if report["kind"] == "review":
-        weight_status = (
-            "fitted weights"
-            if report.get("model", {}).get("fitted", False)
-            else "uncalibrated weights"
-        )
-        subtitle = f"{report['new_warnings']} new warnings · {report['changed_source_files']} changed source files · {weight_status}"
+        subtitle = f"{report['new_warnings']} new warnings · {report['changed_source_files']} changed source files"
         for item in report["checklist"]:
             link = source_link(repo_url, report["head_commit"], item["path"], item["line"])
             label = text(item["path"])
@@ -148,21 +133,8 @@ def report_html(report: dict[str, Any], repo_url: str | None = None) -> str:
                 f"<li><b>{text(finding['status'])} · {text(finding['rule'])}</b>: {text(finding['message'])}</li>"
                 for finding in item["findings"]
             )
-            details += "".join(
-                f"<li><b>{text(evidence['kind'])} ({evidence['weight']:+.3f})</b>: {text(evidence['text'])}</li>"
-                for evidence in item["evidence"]
-            )
-            mitigating = "".join(
-                f"<li><b>{text(factor['kind'])} ({factor['weight']:+.3f})</b>: {text(factor['text'])}</li>"
-                for factor in item.get("mitigating", [])
-            )
-            if mitigating:
-                details += (
-                    "<li><details><summary>Mitigating factors</summary>"
-                    f"<ul>{mitigating}</ul></details></li>"
-                )
             cards.append(
-                f'<article class="item"><h2>{label}</h2><p>Risk <b>{item["risk"]:.2f}</b> · {text(item["calibration"])} calibration</p><ul>{details}</ul></article>'
+                f'<article class="item"><h2>{label}</h2><ul>{details}</ul></article>'
             )
         coverage = report["coverage"]
         if coverage["available"]:

@@ -12,7 +12,7 @@ from devscope.index.git_reader import GitReader
 from devscope.index.incremental import RepositoryIndexer
 from devscope.index.store import IndexStore
 from devscope.risk.evidence import owners
-from devscope.risk.features import churn_90d, cochange_partners, importer_paths, recent_fix_count
+from devscope.risk.features import cochange_partners, importer_paths
 
 
 class FreshIndex:
@@ -59,7 +59,7 @@ class FreshIndex:
 
 
 class DevscopeTools:
-    """The six P4 tools bound to one repository root."""
+    """The five local-history tools bound to one repository root."""
 
     def __init__(self, root: Path) -> None:
         self.root = GitReader(root).root
@@ -92,8 +92,8 @@ class DevscopeTools:
         )
         missing = self.missing_partners(changed)
         return {
-            "summary": f"Found {len(missing)} missing partners across {len(changed)} changed files.",
-            "missing_partners": missing,
+            "summary": f"Found {len(missing)} historical co-change relationships to consider across {len(changed)} changed files.",
+            "cochange_context": missing,
             "files": sorted(changed),
             "base": base_sha,
             "head": head_sha,
@@ -120,34 +120,6 @@ class DevscopeTools:
                 }
                 for item in partners
             ],
-        }
-
-    def file_risk(self, path: str) -> dict[str, Any]:
-        ready = self._ensure_base()
-        if ready["status"] != "ready":
-            return ready
-        with IndexStore(ready["path"]) as store:
-            as_of = self._as_of(store.connection, ready["head"])
-            fix_count = recent_fix_count(store.connection, path, as_of=as_of)
-            churn = churn_90d(store.connection, path, as_of=as_of)
-            people = owners(store.connection, path, as_of=as_of)
-            fixes = [
-                str(row[0])
-                for row in store.connection.execute(
-                    "SELECT DISTINCT b.fix_sha FROM bug_intro b "
-                    "JOIN commits c ON c.sha = b.fix_sha "
-                    "WHERE b.path = ? AND c.landed_at < ? "
-                    "ORDER BY c.landed_at DESC LIMIT 10",
-                    (path, as_of),
-                )
-            ]
-        return {
-            "summary": f"History facts for {path}: {fix_count} recent fixes and ~{round(churn)} changed lines.",
-            "path": path,
-            "recent_fix_count": fix_count,
-            "fix_shas": fixes,
-            "churn_90d": round(churn, 1),
-            "owners": people,
         }
 
     def fix_history(self, path: str, limit: int = 10) -> dict[str, Any]:
@@ -207,9 +179,9 @@ class DevscopeTools:
         changed = self.working_tree_paths()
         findings = self.missing_partners(changed)
         return {
-            "summary": f"Checked {len(changed)} working-tree files; found {len(findings)} missing partners.",
+            "summary": f"Checked {len(changed)} working-tree files; found {len(findings)} historical co-change relationships to consider.",
             "working_tree": True,
-            "missing_partners": findings,
+            "cochange_context": findings,
         }
 
     def working_tree_paths(self) -> set[str]:

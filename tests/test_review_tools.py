@@ -86,14 +86,13 @@ def test_review_features_exclude_the_prs_own_commits(
     (root / "app.py").write_text("pass\n" * 5)
     commit(root, "second PR commit")
 
-    report = review_repository(root, base)
     index = RepositoryIndexer(root, ref=base)
+    index.build()
     as_of = GitReader(root).commit_info(base).committed_at + 1
     with sqlite3.connect(index.path) as database:
         assert author_prior_commits(
             database, "app.py", "feature@example.com", as_of=as_of
         ) == 0
-    assert report["risk_files"][0]["path"] == "app.py"
 
 
 def test_history_and_cochanges_preserve_unusual_paths(repository: Path) -> None:
@@ -293,7 +292,7 @@ def test_cobertura_sources_resolve_to_repository_paths(tmp_path: Path) -> None:
 def test_package_paths_normalize_and_legacy_hotspots_are_removed(repository: Path) -> None:
     assert read_config({"packages": ["./packages/api/"]}).packages == ["packages/api"]
     report = review_repository(repository, "HEAD")
-    assert report["schema_version"] == 2
+    assert report["schema_version"] == 3
     assert "history_hotspots" not in report
     assert "History-aware hotspots" not in report_markdown(report)
     assert "History-aware hotspots" not in report_html(report)

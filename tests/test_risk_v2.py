@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sqlite3
 import subprocess
@@ -83,24 +82,15 @@ def scripted_repo(tmp_path: Path) -> Path:
 def test_golden_evidence_json_on_scripted_repo(tmp_path: Path, monkeypatch: Any) -> None:
     repo = scripted_repo(tmp_path)
     monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr("devscope.review.graph_available", lambda: False)
     report = review_repository(repo, "main")
-    actual = report["risk_files"]
-    expected = json.loads(
-        (Path(__file__).parent / "golden/risk_evidence_v2.json").read_text(encoding="utf-8")
-    )
-    assert actual == expected
-    defect = next(item for item in actual[0]["evidence"] if item["kind"] == "defect_history")
-    assert len(defect["refs"][0]) == 7
-    assert actual[0]["context"]["ai_authored_lines"] == 102
-    assert all(item["weight"] > 0 for item in actual[0]["evidence"])
-    assert all(item["weight"] < 0 for item in actual[0]["mitigating"])
+    assert "risk_files" not in report
+    assert "model" not in report
+    assert [item["path"] for item in report["checklist"]] == ["billing/service.py"]
     markdown = report_markdown(report)
     html = report_html(report)
-    assert "Mitigating factors" not in markdown
-    assert "PR changes +102/−1 lines" in markdown
-    assert "<summary>Mitigating factors</summary>" in html
-    assert "recent changes weighted higher" in html
+    assert "Risk" not in markdown
+    assert "Risk" not in html
+    assert "predicted defect risk" in markdown
 
 
 def test_500_file_features_are_under_two_seconds(tmp_path: Path) -> None:

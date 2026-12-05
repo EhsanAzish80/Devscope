@@ -24,8 +24,6 @@ def install_client(root: Path, client: str, command: str = "devscope") -> tuple[
         servers["devscope"] = {"command": command, "args": args}
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        if client == "cursor":
-            _write_cursor_rule(root)
         return target, json.dumps(servers["devscope"], sort_keys=True)
 
     target = root / ".codex/config.toml"
@@ -41,16 +39,3 @@ def install_client(root: Path, client: str, command: str = "devscope") -> tuple[
     separator = "" if not existing or existing.endswith("\n\n") else "\n"
     target.write_text(existing + separator + block, encoding="utf-8")
     return target, block.strip()
-
-
-def _write_cursor_rule(root: Path) -> None:
-    target = root / ".cursor/rules/devscope.mdc"
-    if target.exists():
-        return
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        "---\ndescription: Check local Git-history risk before finishing changes\nalwaysApply: true\n---\n"
-        "Call `review_changes` before finishing a change. Before editing an unfamiliar file, "
-        "call `cochange` and include established partner files when appropriate.\n",
-        encoding="utf-8",
-    )

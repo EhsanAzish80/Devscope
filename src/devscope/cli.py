@@ -1213,9 +1213,9 @@ def mcp_install(client: str, command: str, path: Path) -> None:
 @click.argument("path", type=click.Path(file_okay=False, path_type=Path), default=".")
 @click.option("--working-tree", is_flag=True, help="Check staged, unstaged, and untracked files")
 @click.option("--format", "output_format", type=str, default="claude-stop")
-@click.option("--strict", is_flag=True, help="Fail when a high-confidence partner is missing")
+@click.option("--strict", is_flag=True, hidden=True)
 def check_command(path: Path, working_tree: bool, output_format: str, strict: bool) -> None:
-    """Check working-tree files for omitted high-confidence co-change partners."""
+    """Show neutral co-change context for working-tree files."""
     del working_tree  # Kept as a backwards-compatible, optional spelling of the default.
     try:
         hook_input = _read_hook_input()
@@ -1230,7 +1230,7 @@ def check_command(path: Path, working_tree: bool, output_format: str, strict: bo
     if not findings:
         return
     messages = [
-        f"{finding['partner']} usually changes with {finding['path']} and was not touched"
+        f"{finding['partner']} often changed with {finding['path']}; check whether it is relevant"
         for finding in findings
     ]
     if strict and not stop_hook_active:
