@@ -1,7 +1,7 @@
 """Formatters for devscope output - badges, markdown, summaries."""
 
 import os
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote
 
 from devscope.models import AnalysisResult, OnboardingDifficulty, RiskLevel
@@ -191,7 +191,7 @@ def format_dependencies(result: AnalysisResult) -> str:
     return " · ".join(ecosystems)
 
 
-def format_days_since_commit(days: Optional[int]) -> str:
+def format_days_since_commit(days: int | None) -> str:
     """Format days since last commit.
 
     Args:

@@ -5,7 +5,6 @@ import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Optional
 
 from platformdirs import user_cache_path
 
@@ -149,7 +148,7 @@ class IndexStore:
         self.connection.executemany("DELETE FROM commits WHERE sha = ?", values)
         self.connection.executemany("DELETE FROM imports WHERE source_commit = ?", values)
 
-    def get_meta(self, key: str) -> Optional[str]:
+    def get_meta(self, key: str) -> str | None:
         row = self.connection.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return None if row is None else str(row[0])
 

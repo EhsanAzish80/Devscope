@@ -3,7 +3,7 @@
 import json
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from devscope import __version__
 
@@ -166,7 +166,7 @@ class GitMetrics:
 
     commit_count: int
     contributor_count: int
-    days_since_last_commit: Optional[int]
+    days_since_last_commit: int | None
     is_git_repo: bool
 
 
@@ -188,7 +188,7 @@ class AnalysisResult:
     """
 
     # Original fields (Phase 1)
-    repo_name: Optional[str]
+    repo_name: str | None
     total_files: int
     total_lines: int
     languages: dict[str, float]  # language -> percentage
@@ -196,15 +196,15 @@ class AnalysisResult:
     scan_time: float
 
     # Extended fields (Phase 2) - all optional for backward compatibility
-    complexity: Optional[ComplexityMetrics] = None
+    complexity: ComplexityMetrics | None = None
     hotspots: list[RiskHotspot] = field(default_factory=list)
     dependencies: list[DependencyInfo] = field(default_factory=list)
-    test_metrics: Optional[TestMetrics] = None
-    git_metrics: Optional[GitMetrics] = None
-    health_score: Optional[CodeHealthScore] = None
+    test_metrics: TestMetrics | None = None
+    git_metrics: GitMetrics | None = None
+    health_score: CodeHealthScore | None = None
 
     # Performance fields (Phase 4) - optional
-    cache_stats: Optional[dict[str, Any]] = None
+    cache_stats: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         """Validate the analysis result."""
@@ -268,9 +268,9 @@ class AnalysisResult:
 class CIThresholds:
     """CI threshold configuration."""
 
-    min_grade: Optional[Grade] = None
-    max_risk: Optional[RiskLevel] = None
-    max_onboarding: Optional[OnboardingDifficulty] = None
+    min_grade: Grade | None = None
+    max_risk: RiskLevel | None = None
+    max_onboarding: OnboardingDifficulty | None = None
 
 
 @dataclass
@@ -279,9 +279,9 @@ class CIResult:
 
     passed: bool
     thresholds: CIThresholds
-    actual_grade: Optional[str] = None
-    actual_risk: Optional[str] = None
-    actual_onboarding: Optional[str] = None
+    actual_grade: str | None = None
+    actual_risk: str | None = None
+    actual_onboarding: str | None = None
     failures: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

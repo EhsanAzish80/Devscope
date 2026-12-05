@@ -15,7 +15,7 @@ devscope demo
 ```
 
 The demo needs no repository or Git. Its sample paths, history and coverage are
-clearly labelled synthetic. Python 3.9+ is required; Git is needed for real PR
+clearly labelled synthetic. Python 3.11+ is required; Git is needed for real PR
 reviews. Already installed? Run `pipx upgrade devscope`.
 
 ![Terminal demo: prioritized files, evidence and next commands](https://raw.githubusercontent.com/EhsanAzish80/Devscope/main/docs/assets/terminal-demo.jpg)
@@ -26,6 +26,7 @@ reviews. Already installed? Run `pipx upgrade devscope`.
 | --- | --- | --- |
 | Understand a repository | [Explore a repository](#explore-a-repository) | Modules, entry-point candidates, test locations and declared commands |
 | Focus a code review | [Review a PR](#review-a-pr) | Changed files ranked with size, history, co-change and optional coverage evidence |
+| Give an AI coding agent local history | [Connect an MCP client](#connect-an-mcp-client) | Six read-only tools for review, co-change, risk, fixes, owners and blast radius |
 | Share results with reviewers | [Add to GitHub Actions](#add-to-github-actions) | An updated PR comment and downloadable HTML/JSON/Markdown reports |
 
 ## Explore a repository
@@ -66,6 +67,29 @@ report data, with no external scripts or fonts.
 
 [Download the standalone sample HTML](https://github.com/EhsanAzish80/Devscope/releases/download/v0.3.0/devscope-demo.html)
 · [View its structured data](https://github.com/EhsanAzish80/Devscope/blob/main/docs/assets/demo.json)
+
+## Connect an MCP client
+
+Install a project-local MCP entry for Claude Code, Cursor or Codex:
+
+```bash
+devscope mcp install --client claude-code --path .
+# or: cursor, codex
+```
+
+The installer preserves existing configuration and refuses to replace an existing
+`devscope` entry. The server exposes six read-only tools: `review_changes`,
+`cochange`, `file_risk`, `fix_history`, `owners` and `blast_radius`. It reads local
+Git history without running repository code or using the network. A cold history
+index builds in the background; retry the tool when it returns `index_building`.
+
+For a lightweight pre-commit or agent hook, check staged files without blocking by
+default:
+
+```bash
+devscope check . --staged --format agent
+devscope check . --staged --format agent --strict  # opt-in blocking mode
+```
 
 ## Add to GitHub Actions
 

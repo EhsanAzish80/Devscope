@@ -3,7 +3,7 @@ name = "devscope"
 version = "0.3.0"
 description = "Local PR review guidance, repository onboarding, coverage evidence and offline reports"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [
     { name = "devscope contributors" }
 ]
@@ -16,8 +16,6 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -30,7 +28,7 @@ dependencies = [
     "gitpython>=3.1.0",
     "pathspec>=0.11.0",
     "platformdirs>=4.0.0",
-    "tomli>=2.0; python_version < '3.11'",
+    "mcp>=2,<3",
 ]
 
 [project.urls]
@@ -62,7 +60,7 @@ packages = ["src/devscope"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -87,7 +85,7 @@ ignore = [
 "tests/**/*.py" = ["ARG"]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
