@@ -10,7 +10,7 @@ import pytest
 from click.testing import CliRunner
 from mcp import Client
 
-from devscope.cli import cli
+from devscope.cli import cli, main
 from devscope.index.incremental import RepositoryIndexer
 from devscope.mcp.install import install_client
 from devscope.mcp.server import build_server
@@ -158,11 +158,14 @@ def test_worktree_check_uses_claude_stop_contract(
     assert DevscopeTools(repo).working_tree_paths() == {"service.py", "untracked.py"}
     runner = CliRunner()
     advisory = runner.invoke(
-        cli, ["check", str(repo), "--working-tree", "--format", "claude-stop"]
+        cli,
+        ["check", str(repo), "--format", "claude-stop"],
+        input=json.dumps({"stop_hook_active": False}),
     )
     strict = runner.invoke(
         cli,
-        ["check", str(repo), "--working-tree", "--format", "claude-stop", "--strict"],
+        ["check", str(repo), "--format", "claude-stop", "--strict"],
+        input=json.dumps({"stop_hook_active": False}),
     )
     assert advisory.exit_code == 0
     output = json.loads(advisory.output)
@@ -172,6 +175,16 @@ def test_worktree_check_uses_claude_stop_contract(
     assert strict.stdout == ""
     assert "model.py usually changes with service.py" in strict.stderr
 
+    repeated = runner.invoke(
+        cli,
+        ["check", str(repo), "--strict"],
+        input=json.dumps({"stop_hook_active": True}),
+    )
+    assert repeated.exit_code == 0
+    assert repeated.stderr == ""
+    repeated_output = json.loads(repeated.stdout)
+    assert repeated_output["hookSpecificOutput"]["hookEventName"] == "Stop"
+
 
 def test_worktree_check_is_silent_without_findings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -179,6 +192,26 @@ def test_worktree_check_is_silent_without_findings(
     repo, _base = mcp_repo(tmp_path)
     monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "silent-cache"))
     RepositoryIndexer(repo, ref="main").build()
-    result = CliRunner().invoke(cli, ["check", str(repo), "--working-tree"])
+    result = CliRunner().invoke(cli, ["check", str(repo)])
     assert result.exit_code == 0
     assert result.output == ""
+
+
+def test_check_is_silent_outside_git_and_accepts_legacy_format(tmp_path: Path) -> None:
+    runner = CliRunner()
+    outside = runner.invoke(cli, ["check", str(tmp_path)])
+    legacy = runner.invoke(cli, ["check", str(tmp_path), "--format", "agent"])
+    assert outside.exit_code == 0
+    assert outside.output == ""
+    assert legacy.exit_code == 0
+    assert legacy.output == ""
+
+
+def test_check_usage_errors_fail_open(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["devscope", "check", "--format"])
+    main()
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""

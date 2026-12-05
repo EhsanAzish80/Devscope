@@ -1174,28 +1174,36 @@ def mcp_install(client: str, command: str, path: Path) -> None:
         click.echo("Codex loads project MCP configuration after the project is trusted.")
 
 
-@cli.command(name="check")
-@click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path), default=".")
-@click.option("--working-tree", is_flag=True, required=True)
-@click.option(
-    "--format", "output_format", type=click.Choice(["claude-stop", "json"]), default="claude-stop"
+@cli.command(
+    name="check",
+    context_settings={"ignore_unknown_options": True, "allow_extra_args": True},
 )
+@click.argument("path", type=click.Path(file_okay=False, path_type=Path), default=".")
+@click.option("--working-tree", is_flag=True, help="Check staged, unstaged, and untracked files")
+@click.option("--format", "output_format", type=str, default="claude-stop")
 @click.option("--strict", is_flag=True, help="Fail when a high-confidence partner is missing")
 def check_command(path: Path, working_tree: bool, output_format: str, strict: bool) -> None:
     """Check working-tree files for omitted high-confidence co-change partners."""
-    from devscope.mcp.tools import DevscopeTools
+    del working_tree  # Kept as a backwards-compatible, optional spelling of the default.
+    try:
+        input_stream = sys.stdin
+        raw_input = "" if input_stream.isatty() else input_stream.read()
+        hook_input = json.loads(raw_input or "{}")
+        stop_hook_active = bool(hook_input.get("stop_hook_active", False))
+        from devscope.mcp.tools import DevscopeTools
 
-    assert working_tree
-    tools = DevscopeTools(path)
-    changed = tools.working_tree_paths()
-    findings = tools.missing_partners(changed)
+        tools = DevscopeTools(path)
+        changed = tools.working_tree_paths()
+        findings = tools.missing_partners(changed)
+    except Exception:
+        return
     if not findings:
         return
     messages = [
         f"{finding['partner']} usually changes with {finding['path']} and was not touched"
         for finding in findings
     ]
-    if strict:
+    if strict and not stop_hook_active:
         click.echo("\n".join(messages), err=True)
     elif output_format == "json":
         click.echo(json.dumps({"summary": f"Found {len(findings)} missing partners.", "findings": findings}))
@@ -1210,13 +1218,25 @@ def check_command(path: Path, working_tree: bool, output_format: str, strict: bo
                 }
             )
         )
-    if strict:
+    if strict and not stop_hook_active:
         raise click.exceptions.Exit(2)
 
 
 def main() -> None:
     """Entry point for the CLI."""
-    cli()
+    arguments = sys.argv[1:]
+    try:
+        cli.main(args=arguments, standalone_mode=False)
+    except click.UsageError as error:
+        if "check" in arguments:
+            return
+        error.show()
+        raise SystemExit(error.exit_code) from error
+    except click.ClickException as error:
+        error.show()
+        raise SystemExit(error.exit_code) from error
+    except click.exceptions.Exit as error:
+        raise SystemExit(error.exit_code) from error
 
 
 if __name__ == "__main__":
