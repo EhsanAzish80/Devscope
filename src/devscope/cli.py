@@ -1,6 +1,7 @@
 """CLI interface for devscope."""
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -1091,6 +1092,54 @@ def demo(output_format: str, output: Optional[Path]) -> None:
             click.echo(rendered)
     except OSError as error:
         raise click.ClickException(str(error)) from error
+
+
+@cli.command(name="bench")
+@click.option("--corpus", "run_approved_corpus", is_flag=True)
+@click.option("--repo", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--clone-root", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--cache-dir", type=click.Path(file_okay=False, path_type=Path), required=True)
+@click.option("--output", type=click.Path(file_okay=False, path_type=Path), required=True)
+def bench_command(
+    run_approved_corpus: bool,
+    repo: Optional[Path],
+    clone_root: Optional[Path],
+    cache_dir: Path,
+    output: Path,
+) -> None:
+    """Replay pinned history with no look-ahead and publish benchmark artifacts."""
+    from devscope.bench.fit import fit_global, write_weights
+    from devscope.bench.replay import replay_repository
+    from devscope.bench.report import evaluate, summary, write_artifacts
+    from devscope.bench.runner import run_corpus
+    from devscope.index.git_reader import GitReader
+    from devscope.index.incremental import RepositoryIndexer
+
+    if run_approved_corpus == (repo is not None):
+        raise click.UsageError("Choose exactly one of --corpus or --repo")
+    output.mkdir(parents=True, exist_ok=True)
+    if run_approved_corpus:
+        if clone_root is None:
+            raise click.UsageError("--corpus requires --clone-root")
+        report = run_corpus(
+            clone_root,
+            cache_dir,
+            output,
+            Path(__file__).with_name("risk") / "weights.json",
+        )
+    else:
+        assert repo is not None
+        os.environ["DEVSCOPE_CACHE_DIR"] = str(cache_dir)
+        git = GitReader(repo)
+        head = git.head()
+        indexed = RepositoryIndexer(repo, ref=head).build()
+        rows = replay_repository(repo.name, repo, head, indexed.path, holdout=False)
+        weights = fit_global(rows, {repo.name: head})
+        write_weights(output / "weights.json", weights)
+        results = evaluate(rows, weights)
+        report = summary(results, set())
+        write_artifacts(output, results, report)
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
 def main() -> None:

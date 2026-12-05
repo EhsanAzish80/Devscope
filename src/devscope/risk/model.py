@@ -36,7 +36,13 @@ class RiskModel:
             stats = self.config["standardization"][name]
             contributions[name] = float(weight) * (float(value) - stats["mean"]) / stats["scale"]
         raw = float(self.config["intercept"]) + sum(contributions.values())
-        return RiskScore(round(_sigmoid(raw), 6), raw, "global", contributions)
+        calibrated = raw
+        if self.fitted and "platt" in self.config:
+            calibrated = (
+                float(self.config["platt"]["slope"]) * raw
+                + float(self.config["platt"]["intercept"])
+            )
+        return RiskScore(round(_sigmoid(calibrated), 6), raw, "global", contributions)
 
 
 def _sigmoid(value: float) -> float:

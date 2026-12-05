@@ -101,7 +101,7 @@ class GitReader:
         """Return the selected history oldest first."""
         args = ["rev-list", "--topo-order", f"--max-count={max_count}"]
         if since:
-            args.append(f"--since={since}")
+            args.append(f"--since-as-filter={since}")
         args.append(ref)
         return list(reversed(self.run(self.root, *args).splitlines()))
 

@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from devscope.bench.corpus import load_corpus, validate_corpus
+from devscope.index.git_reader import GitReader
 from devscope.index.incremental import RepositoryIndexer
+
+BENCHMARK_DAYS = 1_100
 
 
 def main() -> None:
@@ -20,6 +23,7 @@ def main() -> None:
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument("--hydrate", action="store_true")
     parser.add_argument("--repo", action="append", dest="repos")
+    parser.add_argument("--max-commits", type=int, default=100_000)
     args = parser.parse_args()
     corpus = load_corpus()
     errors = validate_corpus(corpus)
@@ -39,7 +43,13 @@ def main() -> None:
     for number, repo in enumerate(repositories, start=1):
         name = str(repo["repo"])
         clone = args.clone_root / name.replace("/", "__")
-        result = RepositoryIndexer(clone, ref=str(repo["sha"])).build()
+        pinned_at = GitReader(clone).commit_info(str(repo["sha"])).committed_at
+        result = RepositoryIndexer(
+            clone,
+            ref=str(repo["sha"]),
+            since=f"@{pinned_at - BENCHMARK_DAYS * 86_400}",
+            max_commits=args.max_commits,
+        ).build()
         print(
             json.dumps(
                 {

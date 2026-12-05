@@ -3,6 +3,7 @@
   "status": "approved",
   "pinned_at": "2026-12-04",
   "history_window_commits": 5000,
+  "benchmark_max_commits": 100000,
   "fix_sample_seed": "sha256(repo)",
   "holdout": {
     "seed": 20261204,
