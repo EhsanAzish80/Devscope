@@ -1,5 +1,7 @@
 """Validated, repository-local settings shared by scans and reviews."""
 
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
 from functools import cached_property
