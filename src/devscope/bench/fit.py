@@ -32,12 +32,12 @@ def fit_global(rows: list[ReplayRow], corpus_shas: dict[str, str]) -> dict[str, 
     matrix = [_vector(row, stats) for row in training]
     labels = [1.0 if row.bug_lines > 0 else 0.0 for row in training]
     weights, intercept = _logistic_fit(matrix, labels)
-    raw = [intercept + sum(weight * value for weight, value in zip(weights, vector)) for vector in matrix]
+    raw = [intercept + sum(weight * value for weight, value in zip(weights, vector, strict=False)) for vector in matrix]
     platt_slope, platt_intercept = _platt_fit(raw, labels)
     return {
         "fitted": True,
         "intercept": intercept,
-        "weights": dict(zip(FEATURES, weights)),
+        "weights": dict(zip(FEATURES, weights, strict=False)),
         "standardization": stats,
         "platt": {"slope": platt_slope, "intercept": platt_intercept},
         "corpus_shas": dict(sorted(corpus_shas.items())),
@@ -94,8 +94,8 @@ def _logistic_fit(matrix: list[list[float]], labels: list[float]) -> tuple[list[
         gradients = [0.0] * len(weights)
         intercept_gradient = 0.0
         rate = 0.08 / math.sqrt(1.0 + iteration / 50)
-        for vector, label in zip(matrix, labels):
-            prediction = _sigmoid(intercept + sum(a * b for a, b in zip(weights, vector)))
+        for vector, label in zip(matrix, labels, strict=False):
+            prediction = _sigmoid(intercept + sum(a * b for a, b in zip(weights, vector, strict=False)))
             weight = positive_weight if label else 1.0
             error = (prediction - label) * weight
             intercept_gradient += error
@@ -114,7 +114,7 @@ def _platt_fit(raw: list[float], labels: list[float]) -> tuple[float, float]:
         slope_gradient = 0.0
         intercept_gradient = 0.0
         rate = 0.05 / math.sqrt(1.0 + iteration / 50)
-        for score, label in zip(raw, labels):
+        for score, label in zip(raw, labels, strict=False):
             error = _sigmoid(slope * score + intercept) - label
             slope_gradient += error * score
             intercept_gradient += error

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 
 class GitError(RuntimeError):
@@ -31,7 +30,7 @@ class FileChange:
     """One numstat entry."""
 
     path: str
-    old_path: Optional[str]
+    old_path: str | None
     additions: int
     deletions: int
 
@@ -45,7 +44,7 @@ class GitReader:
         self.common_dir = Path(common.strip()).resolve()
 
     @staticmethod
-    def run(cwd: Path, *args: str, input_text: Optional[str] = None) -> str:
+    def run(cwd: Path, *args: str, input_text: str | None = None) -> str:
         """Run Git with prompts, lazy fetching, hooks, and external diffs disabled."""
         env = os.environ.copy()
         env.update(
@@ -97,7 +96,7 @@ class GitReader:
             return False
         return True
 
-    def revisions(self, *, since: Optional[str], max_count: int, ref: str = "HEAD") -> list[str]:
+    def revisions(self, *, since: str | None, max_count: int, ref: str = "HEAD") -> list[str]:
         """Return the selected history oldest first."""
         args = ["rev-list", "--topo-order", f"--max-count={max_count}"]
         if since:
@@ -194,7 +193,7 @@ class GitReader:
             workers = min(8, len(merges))
             with ThreadPoolExecutor(max_workers=workers) as executor:
                 batches = list(executor.map(merged_commits, merges))
-            for (_merge_sha, _first_parent_sha, landed_at), commits in zip(merges, batches):
+            for (_merge_sha, _first_parent_sha, landed_at), commits in zip(merges, batches, strict=False):
                 for sha in commits:
                     if sha in selected and sha not in mainline and sha not in result:
                         result[sha] = landed_at
@@ -275,7 +274,7 @@ class GitReader:
             if len(fields) != 3:
                 continue
             added, deleted, path = fields
-            old_path: Optional[str] = None
+            old_path: str | None = None
             if not path and index + 1 < len(parts):
                 old_path, path = parts[index], parts[index + 1]
                 index += 2

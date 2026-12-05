@@ -1,21 +1,16 @@
 """Describe repository structure and declared commands without executing them."""
 
 import json
-import sys
+import tomllib
 from collections import Counter
 from pathlib import Path
-from typing import Any, Optional
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+from typing import Any
 
 from devscope.config import load_config
 from devscope.review import source_files
 
 
-def onboarding_map(root: Path, config_path: Optional[Path] = None) -> dict[str, Any]:
+def onboarding_map(root: Path, config_path: Path | None = None) -> dict[str, Any]:
     root = root.resolve()
     config = load_config(root, config_path)
     files = source_files(root, config)

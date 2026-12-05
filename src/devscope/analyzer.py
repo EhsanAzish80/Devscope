@@ -3,7 +3,6 @@
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Optional
 
 try:
     import git
@@ -105,9 +104,9 @@ class CodebaseAnalyzer:
         root_path: Path,
         detect_git: bool = True,
         enable_intelligence: bool = True,
-        cache_manager: Optional[CacheManager] = None,
+        cache_manager: CacheManager | None = None,
         max_hotspots: int = 10,
-        config: Optional[ReviewConfig] = None,
+        config: ReviewConfig | None = None,
     ):
         """Initialize the analyzer.
 
@@ -124,8 +123,8 @@ class CodebaseAnalyzer:
         self.detect_git = detect_git
         self.enable_intelligence = enable_intelligence
         self.cache_manager = cache_manager
-        self.repo_name: Optional[str] = None
-        self.git_root: Optional[Path] = None
+        self.repo_name: str | None = None
+        self.git_root: Path | None = None
 
         if detect_git and HAS_GIT:
             self._detect_git_repo()

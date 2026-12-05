@@ -9,7 +9,7 @@ import subprocess
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
@@ -26,7 +26,7 @@ from devscope.risk.model import RiskModel, RiskScore, score
 def git(
     repo: Path,
     *args: str,
-    env: Optional[dict[str, str]] = None,  # noqa: UP045 - CI retains Python 3.9.
+    env: dict[str, str] | None = None,
 ) -> str:
     completed = subprocess.run(
         ["git", "-c", "commit.gpgsign=false", *args],

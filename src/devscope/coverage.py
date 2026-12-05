@@ -3,12 +3,11 @@
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
-from typing import Optional
 
 Coverage = dict[str, dict[int, bool]]
 
 
-def normalize_path(value: str, root: str) -> Optional[str]:
+def normalize_path(value: str, root: str) -> str | None:
     value = value.replace("\\", "/")
     root = root.replace("\\", "/").rstrip("/")
     if value.startswith(root + "/"):

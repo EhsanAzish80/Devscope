@@ -2,7 +2,7 @@
 
 import html
 import json
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote, urlparse
 
 
@@ -19,7 +19,7 @@ def code(value: Any) -> str:
     return f"{delimiter} {raw} {delimiter}"
 
 
-def source_link(repo_url: Optional[str], commit: str, path: str, line: int = 1) -> Optional[str]:
+def source_link(repo_url: str | None, commit: str, path: str, line: int = 1) -> str | None:
     if not repo_url:
         return None
     parsed = urlparse(repo_url)
@@ -38,7 +38,7 @@ def source_link(repo_url: Optional[str], commit: str, path: str, line: int = 1) 
     return f"{repo_url.rstrip('/').removesuffix('.git')}/blob/{quote(commit, safe='')}/{quote(path, safe='/')}#L{line}"
 
 
-def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
+def report_markdown(report: dict[str, Any], repo_url: str | None = None) -> str:
     if report["kind"] == "onboarding":
         lines = [f"## Devscope onboarding: {code(report['repository'])}", "", "### Modules", ""]
         lines += [
@@ -127,7 +127,7 @@ def report_markdown(report: dict[str, Any], repo_url: Optional[str] = None) -> s
     return "\n".join(lines)
 
 
-def report_html(report: dict[str, Any], repo_url: Optional[str] = None) -> str:
+def report_html(report: dict[str, Any], repo_url: str | None = None) -> str:
     title = "PR review" if report["kind"] == "review" else "Repository onboarding"
     if report.get("demo"):
         title = "Demo · " + title

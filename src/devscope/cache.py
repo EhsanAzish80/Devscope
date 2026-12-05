@@ -4,7 +4,6 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +16,7 @@ class CacheEntry:
     size_bytes: int
     mtime: float
     lines: int
-    language: Optional[str]
+    language: str | None
 
     def is_valid(self, actual_size: int, actual_mtime: float) -> bool:
         """Check if cache entry is still valid for the file."""
@@ -108,7 +107,7 @@ class CacheManager:
         except OSError as e:
             logger.warning(f"Failed to save cache: {e}")
 
-    def get(self, file_path: Path) -> Optional[CacheEntry]:
+    def get(self, file_path: Path) -> CacheEntry | None:
         """Get cached entry for a file if valid.
 
         Args:
@@ -141,7 +140,7 @@ class CacheManager:
             self.stats.misses += 1
             return None
 
-    def set(self, file_path: Path, lines: int, language: Optional[str]) -> None:
+    def set(self, file_path: Path, lines: int, language: str | None) -> None:
         """Store analysis results in cache.
 
         Args:
@@ -184,7 +183,7 @@ class CacheManager:
         """Persist cache to disk."""
         self._save_cache()
 
-    def get_cache_dir(self, repo_root: Optional[Path] = None) -> Path:
+    def get_cache_dir(self, repo_root: Path | None = None) -> Path:
         """Get appropriate cache directory.
 
         Args:

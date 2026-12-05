@@ -6,7 +6,6 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from devscope.graph.imports import graph_available, import_edges
 from devscope.index.git_reader import CommitInfo, FileChange, GitReader
@@ -94,9 +93,9 @@ class RepositoryIndexer:
         self,
         path: Path,
         *,
-        since: Optional[str] = None,
+        since: str | None = None,
         max_commits: int = DEFAULT_MAX_COMMITS,
-        max_workers: Optional[int] = None,
+        max_workers: int | None = None,
         ref: str = "HEAD",
     ) -> None:
         self.git = GitReader(path)

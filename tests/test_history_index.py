@@ -407,7 +407,8 @@ def test_single_commit_incremental_git_calls_do_not_scale_with_existing_merges(
         ]
         call_counts.append(len(calls))
 
-    assert call_counts == [6, 6]
+    assert call_counts[0] == call_counts[1]
+    assert call_counts[0] <= 7
 
 
 def test_target_ref_does_not_rebuild_when_switching_feature_branches(

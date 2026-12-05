@@ -3,8 +3,8 @@
 import json
 import os
 import sys
+import threading
 from pathlib import Path
-from typing import Optional
 
 import click
 from rich.columns import Columns
@@ -34,6 +34,39 @@ from devscope.models import (
     OnboardingDifficulty,
     RiskLevel,
 )
+
+
+def _read_hook_input(timeout: float = 0.2) -> dict[str, object]:
+    """Read hook JSON without waiting indefinitely for an open pipe."""
+    if sys.stdin.isatty():
+        return {}
+    raw_input = ""
+    if os.name != "nt":
+        import select
+
+        try:
+            sys.stdin.fileno()
+        except (AttributeError, OSError, ValueError):
+            raw_input = sys.stdin.read()
+        else:
+            ready, _, _ = select.select([sys.stdin], [], [], timeout)
+            if not ready:
+                return {}
+            raw_input = sys.stdin.read()
+    else:
+        received: list[str] = []
+
+        def read_stdin() -> None:
+            received.append(sys.stdin.read())
+
+        reader = threading.Thread(target=read_stdin, daemon=True)
+        reader.start()
+        reader.join(timeout)
+        if reader.is_alive():
+            return {}
+        raw_input = received[0] if received else ""
+    parsed = json.loads(raw_input or "{}")
+    return parsed if isinstance(parsed, dict) else {}
 
 console = Console()
 
@@ -382,7 +415,7 @@ def cli() -> None:
 @click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path), default=".")
 @click.option("--rebuild", is_flag=True, help="Discard and safely rebuild the local history index")
 @click.option("--since", help="Git date expression for the history window (default: 3 years ago)")
-def index_command(path: Path, rebuild: bool, since: Optional[str]) -> None:
+def index_command(path: Path, rebuild: bool, since: str | None) -> None:
     """Build the external Git-history and bug-introduction index."""
     try:
         indexer = RepositoryIndexer(path, since=since)
@@ -443,7 +476,7 @@ def compare(path: str, base: str, head: str, output_format: str) -> None:
 @click.option("--no-cache", is_flag=True, help="Disable caching for this scan")
 @click.option("--clear-cache", is_flag=True, help="Clear cache before scanning")
 def scan(
-    path: Optional[str],
+    path: str | None,
     no_git: bool,
     basic: bool,
     output_json: bool,
@@ -605,11 +638,11 @@ def scan(
 @click.option("--no-cache", is_flag=True, help="Disable caching for this scan")
 @click.option("--clear-cache", is_flag=True, help="Clear cache before scanning")
 def ci(
-    path: Optional[str],
+    path: str | None,
     no_git: bool,
-    fail_under: Optional[str],
-    max_risk: Optional[str],
-    max_onboarding: Optional[str],
+    fail_under: str | None,
+    max_risk: str | None,
+    max_onboarding: str | None,
     output_json: bool,
     no_cache: bool,
     clear_cache: bool,
@@ -696,7 +729,7 @@ def ci(
 @click.option("--no-cache", is_flag=True, help="Disable caching for this scan")
 @click.option("--clear-cache", is_flag=True, help="Clear cache before scanning")
 def summary(
-    path: Optional[str],
+    path: str | None,
     no_git: bool,
     output_markdown: bool,  # noqa: ARG001
     badges: bool,
@@ -771,8 +804,8 @@ def summary(
     "--end-marker", default="<!-- DEVSCOPE_END -->", help="End marker for injection block"
 )
 def inject(
-    readme_path: Optional[str],
-    repo_path: Optional[str],
+    readme_path: str | None,
+    repo_path: str | None,
     no_git: bool,
     no_cache: bool,
     check: bool,
@@ -946,16 +979,16 @@ def review(
     path: str,
     base: str,
     head: str,
-    config: Optional[Path],
+    config: Path | None,
     packages: tuple[str, ...],
-    coverage_path: Optional[Path],
-    coverage_commit: Optional[str],
-    coverage_root: Optional[str],
-    baseline_path: Optional[Path],
+    coverage_path: Path | None,
+    coverage_commit: str | None,
+    coverage_root: str | None,
+    baseline_path: Path | None,
     fail_on_new: bool,
-    repo_url: Optional[str],
+    repo_url: str | None,
     output_format: str,
-    output: Optional[Path],
+    output: Path | None,
 ) -> None:
     """Prioritize PR review with history, coverage and new-issue-only gates."""
     import subprocess
@@ -1011,7 +1044,7 @@ def review(
     default=".devscope-baseline.json",
     show_default=True,
 )
-def baseline(path: str, config: Optional[Path], output: Path) -> None:
+def baseline(path: str, config: Path | None, output: Path) -> None:
     """Accept current file-size findings; commit this file to the target branch."""
     from devscope.review import create_baseline
 
@@ -1036,7 +1069,7 @@ def baseline(path: str, config: Optional[Path], output: Path) -> None:
     default="terminal",
 )
 @click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
-def onboard(path: str, config: Optional[Path], output_format: str, output: Optional[Path]) -> None:
+def onboard(path: str, config: Path | None, output_format: str, output: Path | None) -> None:
     """Map modules, entry-point candidates, manifests, tests and declared commands."""
     from devscope.onboarding import onboarding_map
     from devscope.reports import report_html, report_markdown
@@ -1068,7 +1101,7 @@ def onboard(path: str, config: Optional[Path], output_format: str, output: Optio
     default="terminal",
 )
 @click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
-def demo(output_format: str, output: Optional[Path]) -> None:
+def demo(output_format: str, output: Path | None) -> None:
     """Try a labelled sample review without Git, setup or a repository."""
     from devscope.demo import demo_report, render_demo
     from devscope.reports import report_html, report_markdown
@@ -1102,8 +1135,8 @@ def demo(output_format: str, output: Optional[Path]) -> None:
 @click.option("--output", type=click.Path(file_okay=False, path_type=Path), required=True)
 def bench_command(
     run_approved_corpus: bool,
-    repo: Optional[Path],
-    clone_root: Optional[Path],
+    repo: Path | None,
+    clone_root: Path | None,
     cache_dir: Path,
     output: Path,
 ) -> None:
@@ -1142,9 +1175,100 @@ def bench_command(
     click.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
+@cli.group(name="mcp", invoke_without_command=True)
+@click.option(
+    "--path", type=click.Path(exists=True, file_okay=False, path_type=Path), default="."
+)
+@click.pass_context
+def mcp_command(context: click.Context, path: Path) -> None:
+    """Run or install the local read-only MCP server."""
+    if context.invoked_subcommand is None:
+        from devscope.mcp.server import run
+
+        run(path)
+
+
+@mcp_command.command(name="install")
+@click.option("--client", type=click.Choice(["claude-code", "cursor", "codex"]), required=True)
+@click.option("--command", type=click.Choice(["devscope", "uvx"]), default="devscope")
+@click.option(
+    "--path", type=click.Path(exists=True, file_okay=False, path_type=Path), default="."
+)
+def mcp_install(client: str, command: str, path: Path) -> None:
+    """Merge Devscope into a project MCP config without overwriting entries."""
+    from devscope.mcp.install import install_client
+
+    try:
+        target, added = install_client(path, client, command)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(f"Updated {target}")
+    click.echo(f"Added: {added}")
+    if client == "codex":
+        click.echo("Codex loads project MCP configuration after the project is trusted.")
+
+
+@cli.command(
+    name="check",
+    context_settings={"ignore_unknown_options": True, "allow_extra_args": True},
+)
+@click.argument("path", type=click.Path(file_okay=False, path_type=Path), default=".")
+@click.option("--working-tree", is_flag=True, help="Check staged, unstaged, and untracked files")
+@click.option("--format", "output_format", type=str, default="claude-stop")
+@click.option("--strict", is_flag=True, help="Fail when a high-confidence partner is missing")
+def check_command(path: Path, working_tree: bool, output_format: str, strict: bool) -> None:
+    """Check working-tree files for omitted high-confidence co-change partners."""
+    del working_tree  # Kept as a backwards-compatible, optional spelling of the default.
+    try:
+        hook_input = _read_hook_input()
+        stop_hook_active = bool(hook_input.get("stop_hook_active", False))
+        from devscope.mcp.tools import DevscopeTools
+
+        tools = DevscopeTools(path)
+        changed = tools.working_tree_paths()
+        findings = tools.missing_partners(changed)
+    except Exception:
+        return
+    if not findings:
+        return
+    messages = [
+        f"{finding['partner']} usually changes with {finding['path']} and was not touched"
+        for finding in findings
+    ]
+    if strict and not stop_hook_active:
+        click.echo("\n".join(messages), err=True)
+    elif output_format == "json":
+        click.echo(json.dumps({"summary": f"Found {len(findings)} missing partners.", "findings": findings}))
+    else:
+        click.echo(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "Stop",
+                        "additionalContext": "\n".join(messages),
+                    }
+                }
+            )
+        )
+    if strict and not stop_hook_active:
+        raise click.exceptions.Exit(2)
+
+
 def main() -> None:
     """Entry point for the CLI."""
-    cli()
+    arguments = sys.argv[1:]
+    try:
+        cli.main(args=arguments, standalone_mode=False)
+    except click.UsageError as error:
+        if "check" in arguments:
+            return
+        error.show()
+        raise SystemExit(error.exit_code) from error
+    except click.ClickException as error:
+        error.show()
+        raise SystemExit(error.exit_code) from error
+    except click.exceptions.Exit as error:
+        raise SystemExit(error.exit_code) from error
 
 
 if __name__ == "__main__":

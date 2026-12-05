@@ -2,14 +2,8 @@
 
 import json
 import re
-import sys
+import tomllib
 from pathlib import Path
-from typing import Optional
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from devscope.models import DependencyInfo
 
@@ -51,7 +45,7 @@ class DependencyDetector:
 
         return dependencies
 
-    def _detect_python_poetry(self) -> Optional[DependencyInfo]:
+    def _detect_python_poetry(self) -> DependencyInfo | None:
         """Detect Python dependencies from pyproject.toml."""
         pyproject_path = self.root_path / "pyproject.toml"
         if not pyproject_path.exists():
@@ -83,7 +77,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_python_requirements(self) -> Optional[DependencyInfo]:
+    def _detect_python_requirements(self) -> DependencyInfo | None:
         """Detect Python dependencies from requirements.txt."""
         req_path = self.root_path / "requirements.txt"
         if not req_path.exists():
@@ -114,7 +108,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_javascript(self) -> Optional[DependencyInfo]:
+    def _detect_javascript(self) -> DependencyInfo | None:
         """Detect JavaScript dependencies from package.json."""
         package_path = self.root_path / "package.json"
         if not package_path.exists():
@@ -145,7 +139,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_rust(self) -> Optional[DependencyInfo]:
+    def _detect_rust(self) -> DependencyInfo | None:
         """Detect Rust dependencies from Cargo.toml."""
         cargo_path = self.root_path / "Cargo.toml"
         if not cargo_path.exists():
@@ -184,7 +178,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_go(self) -> Optional[DependencyInfo]:
+    def _detect_go(self) -> DependencyInfo | None:
         """Detect Go dependencies from go.mod."""
         go_mod_path = self.root_path / "go.mod"
         if not go_mod_path.exists():
@@ -221,7 +215,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_swift(self) -> Optional[DependencyInfo]:
+    def _detect_swift(self) -> DependencyInfo | None:
         """Detect Swift dependencies from Package.swift."""
         package_path = self.root_path / "Package.swift"
         if not package_path.exists():
@@ -253,7 +247,7 @@ class DependencyDetector:
 
         return None
 
-    def _detect_cocoapods(self) -> Optional[DependencyInfo]:
+    def _detect_cocoapods(self) -> DependencyInfo | None:
         """Detect CocoaPods dependencies from Podfile."""
         podfile_path = self.root_path / "Podfile"
         if not podfile_path.exists():

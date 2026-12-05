@@ -1,8 +1,8 @@
 """Extended git intelligence for repository metrics."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 try:
     import git
@@ -28,7 +28,7 @@ class GitIntelligence:
             root_path: Root directory of the project
         """
         self.root_path = root_path
-        self.repo: Optional[Repo] = None
+        self.repo: Repo | None = None
         self._initialize_repo()
 
     def _initialize_repo(self) -> None:
@@ -115,7 +115,7 @@ class GitIntelligence:
         except (git.GitCommandError, AttributeError, ValueError):
             return 0
 
-    def _get_days_since_last_commit(self) -> Optional[int]:
+    def _get_days_since_last_commit(self) -> int | None:
         """Get the number of days since the last commit.
 
         Returns:
@@ -131,8 +131,8 @@ class GitIntelligence:
                 return None
 
             # Calculate days since last commit
-            committed_date = datetime.fromtimestamp(last_commit.committed_date, tz=timezone.utc)
-            now = datetime.now(timezone.utc)
+            committed_date = datetime.fromtimestamp(last_commit.committed_date, tz=UTC)
+            now = datetime.now(UTC)
             delta = now - committed_date
 
             return delta.days

@@ -10,7 +10,7 @@ import tempfile
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from devscope.analyzer import CodebaseAnalyzer
 from devscope.comparison import _git, extract_snapshot
@@ -189,7 +189,7 @@ def baseline_ids(path: Path) -> set[str]:
     return set(data["accepted"])
 
 
-def create_baseline(root: Path, config_path: Optional[Path] = None) -> dict[str, Any]:
+def create_baseline(root: Path, config_path: Path | None = None) -> dict[str, Any]:
     config = load_config(root, config_path)
     findings = static_findings(source_files(root, config), config)
     return {
@@ -203,12 +203,12 @@ def review_repository(
     repo: Path,
     base: str,
     head: str = "HEAD",
-    config_path: Optional[Path] = None,
+    config_path: Path | None = None,
     packages: tuple[str, ...] = (),
-    coverage_path: Optional[Path] = None,
-    coverage_commit: Optional[str] = None,
-    coverage_root: Optional[str] = None,
-    baseline_path: Optional[Path] = None,
+    coverage_path: Path | None = None,
+    coverage_commit: str | None = None,
+    coverage_root: str | None = None,
+    baseline_path: Path | None = None,
 ) -> dict[str, Any]:
     repo = repo.resolve()
     root = Path(_git(repo, "rev-parse", "--show-toplevel").decode().strip()).resolve()
@@ -344,7 +344,7 @@ def review_repository(
                     continue
                 additions, deletions = stats.get(path, (0, 0))
                 coverage_item = coverage_files.get(path)
-                uncovered_count: Optional[int] = (
+                uncovered_count: int | None = (
                     len(coverage_item["uncovered"]) if coverage_item is not None else None
                 )
                 features = pr_features(
