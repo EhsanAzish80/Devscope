@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
 
-def install_client(root: Path, client: str) -> tuple[Path, str]:
+def install_client(root: Path, client: str, command: str = "devscope") -> tuple[Path, str]:
     """Merge a Devscope entry without replacing an existing one."""
     root = root.resolve()
-    command = sys.executable
-    args = ["-m", "devscope.cli", "mcp", "--path", str(root)]
+    if command not in {"devscope", "uvx"}:
+        raise ValueError("command must be devscope or uvx")
+    args = ["mcp"] if command == "devscope" else ["devscope", "mcp"]
     if client in {"claude-code", "cursor"}:
         target = root / (".mcp.json" if client == "claude-code" else ".cursor/mcp.json")
         data: dict[str, Any] = {}

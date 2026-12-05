@@ -8,14 +8,11 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from devscope.graph.imports import graph_available
 from devscope.index.git_reader import GitReader
 from devscope.index.incremental import RepositoryIndexer
 from devscope.index.store import IndexStore
-from devscope.review import review_repository
-from devscope.risk.evidence import build_evidence, owners
-from devscope.risk.features import cochange_partners, importer_paths, pr_features
-from devscope.risk.model import RiskModel
+from devscope.risk.evidence import owners
+from devscope.risk.features import churn_90d, cochange_partners, importer_paths, recent_fix_count
 
 
 class FreshIndex:
@@ -69,32 +66,41 @@ class DevscopeTools:
         self.git = GitReader(self.root)
         self.index = FreshIndex(self.root)
 
-    def review_changes(self, base: str | None = None, staged: bool = False) -> dict[str, Any]:
-        target = base or self._default_base()
+    def review_changes(self, base: str | None = None, working_tree: bool = False) -> dict[str, Any]:
+        target = self._default_base()
+        if base is not None and self.git.head(base) != self.git.head(target):
+            return {
+                "summary": f"Review tools use the repository default base ({target}).",
+                "status": "unsupported_base",
+                "base": target,
+            }
         ready = self.index.ensure(target)
         if ready["status"] != "ready":
             return ready
-        if staged:
-            return self._review_staged()
-        report = review_repository(self.root, target)
-        files = [
-            {
-                "path": item["path"],
-                "risk": item["risk"],
-                "rank": item["rank"],
-                "evidence": item["evidence"],
-            }
-            for item in report["risk_files"][:10]
-        ]
+        if working_tree:
+            return self._review_worktree()
+        base_sha = self.git.head(target)
+        head_sha = self.git.head()
+        branch_point = self.git.run(self.root, "merge-base", base_sha, head_sha).strip()
+        changed = set(
+            filter(
+                None,
+                self.git.run(
+                    self.root, "diff", "--name-only", "-z", f"{branch_point}..{head_sha}"
+                ).split("\0"),
+            )
+        )
+        missing = self.missing_partners(changed)
         return {
-            "summary": f"Ranked {len(report['risk_files'])} changed source files against {target}.",
-            "base": report["base_commit"],
-            "head": report["head_commit"],
-            "files": files,
+            "summary": f"Found {len(missing)} missing partners across {len(changed)} changed files.",
+            "missing_partners": missing,
+            "files": sorted(changed),
+            "base": base_sha,
+            "head": head_sha,
         }
 
     def cochange(self, path: str, min_support: int = 3) -> dict[str, Any]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return ready
         with IndexStore(ready["path"]) as store:
@@ -117,30 +123,35 @@ class DevscopeTools:
         }
 
     def file_risk(self, path: str) -> dict[str, Any]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return ready
-        info = self.git.commit_info(ready["head"])
         with IndexStore(ready["path"]) as store:
             as_of = self._as_of(store.connection, ready["head"])
-            features = pr_features(
-                store.connection,
-                path,
-                info.author_email,
-                {path},
-                0,
-                0,
-                as_of=as_of,
-                graph_enabled=graph_available(),
-            )
-            scored = RiskModel().score(features)
-            evidence = build_evidence(
-                store.connection, path, features, scored, {path}, as_of=as_of, rank=1
-            )
-        return {"summary": f"{path} has risk {evidence['risk']:.2f}.", **evidence}
+            fix_count = recent_fix_count(store.connection, path, as_of=as_of)
+            churn = churn_90d(store.connection, path, as_of=as_of)
+            people = owners(store.connection, path, as_of=as_of)
+            fixes = [
+                str(row[0])
+                for row in store.connection.execute(
+                    "SELECT DISTINCT b.fix_sha FROM bug_intro b "
+                    "JOIN commits c ON c.sha = b.fix_sha "
+                    "WHERE b.path = ? AND c.landed_at < ? "
+                    "ORDER BY c.landed_at DESC LIMIT 10",
+                    (path, as_of),
+                )
+            ]
+        return {
+            "summary": f"History facts for {path}: {fix_count} recent fixes and ~{round(churn)} changed lines.",
+            "path": path,
+            "recent_fix_count": fix_count,
+            "fix_shas": fixes,
+            "churn_90d": round(churn, 1),
+            "owners": people,
+        }
 
     def fix_history(self, path: str, limit: int = 10) -> dict[str, Any]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return ready
         with IndexStore(ready["path"]) as store:
@@ -164,7 +175,7 @@ class DevscopeTools:
         return {"summary": f"Found {len(fixes)} traced fixes for {path}.", "path": path, "fixes": fixes}
 
     def owners(self, path: str) -> dict[str, Any]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return ready
         with IndexStore(ready["path"]) as store:
@@ -173,7 +184,7 @@ class DevscopeTools:
         return {"summary": f"Found {len(people)} recent owners for {path}.", "path": path, "owners": people}
 
     def blast_radius(self, path: str) -> dict[str, Any]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return ready
         with IndexStore(ready["path"]) as store:
@@ -192,18 +203,25 @@ class DevscopeTools:
             "importers": importers[:50],
         }
 
-    def _review_staged(self) -> dict[str, Any]:
-        paths = self.git.run(self.root, "diff", "--cached", "--name-only", "-z").split("\0")
-        changed = {path for path in paths if path}
+    def _review_worktree(self) -> dict[str, Any]:
+        changed = self.working_tree_paths()
         findings = self.missing_partners(changed)
         return {
-            "summary": f"Checked {len(changed)} staged files; found {len(findings)} missing partners.",
-            "staged": True,
+            "summary": f"Checked {len(changed)} working-tree files; found {len(findings)} missing partners.",
+            "working_tree": True,
             "missing_partners": findings,
         }
 
+    def working_tree_paths(self) -> set[str]:
+        """Return tracked and untracked working-tree changes relative to HEAD."""
+        tracked = self.git.run(self.root, "diff", "HEAD", "--name-only", "-z").split("\0")
+        untracked = self.git.run(
+            self.root, "ls-files", "--others", "--exclude-standard", "-z"
+        ).split("\0")
+        return {path for path in (*tracked, *untracked) if path}
+
     def missing_partners(self, changed: set[str]) -> list[dict[str, Any]]:
-        ready = self.index.ensure()
+        ready = self._ensure_base()
         if ready["status"] != "ready":
             return []
         findings: list[dict[str, Any]] = []
@@ -227,6 +245,9 @@ class DevscopeTools:
                             }
                         )
         return findings[:20]
+
+    def _ensure_base(self) -> dict[str, Any]:
+        return self.index.ensure(self._default_base())
 
     def _default_base(self) -> str:
         for ref in ("origin/HEAD", "origin/main", "origin/master", "main", "master"):

@@ -4,7 +4,7 @@
       {
         "hooks": [
           {
-            "command": "devscope check --staged --format agent",
+            "command": "devscope check --working-tree --format claude-stop",
             "type": "command"
           }
         ],

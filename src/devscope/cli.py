@@ -1156,47 +1156,62 @@ def mcp_command(context: click.Context, path: Path) -> None:
 
 @mcp_command.command(name="install")
 @click.option("--client", type=click.Choice(["claude-code", "cursor", "codex"]), required=True)
+@click.option("--command", type=click.Choice(["devscope", "uvx"]), default="devscope")
 @click.option(
     "--path", type=click.Path(exists=True, file_okay=False, path_type=Path), default="."
 )
-def mcp_install(client: str, path: Path) -> None:
+def mcp_install(client: str, command: str, path: Path) -> None:
     """Merge Devscope into a project MCP config without overwriting entries."""
     from devscope.mcp.install import install_client
 
     try:
-        target, added = install_client(path, client)
+        target, added = install_client(path, client, command)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         raise click.ClickException(str(error)) from error
     click.echo(f"Updated {target}")
     click.echo(f"Added: {added}")
+    if client == "codex":
+        click.echo("Codex loads project MCP configuration after the project is trusted.")
 
 
 @cli.command(name="check")
 @click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path), default=".")
-@click.option("--staged", is_flag=True, required=True)
-@click.option("--format", "output_format", type=click.Choice(["agent", "json"]), default="agent")
+@click.option("--working-tree", is_flag=True, required=True)
+@click.option(
+    "--format", "output_format", type=click.Choice(["claude-stop", "json"]), default="claude-stop"
+)
 @click.option("--strict", is_flag=True, help="Fail when a high-confidence partner is missing")
-def check_command(path: Path, staged: bool, output_format: str, strict: bool) -> None:
-    """Check staged files for omitted high-confidence co-change partners."""
+def check_command(path: Path, working_tree: bool, output_format: str, strict: bool) -> None:
+    """Check working-tree files for omitted high-confidence co-change partners."""
     from devscope.mcp.tools import DevscopeTools
 
-    assert staged
+    assert working_tree
     tools = DevscopeTools(path)
-    changed = {
-        item
-        for item in tools.git.run(tools.root, "diff", "--cached", "--name-only", "-z").split("\0")
-        if item
-    }
+    changed = tools.working_tree_paths()
     findings = tools.missing_partners(changed)
-    if output_format == "json":
+    if not findings:
+        return
+    messages = [
+        f"{finding['partner']} usually changes with {finding['path']} and was not touched"
+        for finding in findings
+    ]
+    if strict:
+        click.echo("\n".join(messages), err=True)
+    elif output_format == "json":
         click.echo(json.dumps({"summary": f"Found {len(findings)} missing partners.", "findings": findings}))
     else:
-        for finding in findings:
-            click.echo(
-                f"{finding['partner']} usually changes with {finding['path']} and was not touched"
+        click.echo(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "Stop",
+                        "additionalContext": "\n".join(messages),
+                    }
+                }
             )
-    if strict and findings:
-        raise click.exceptions.Exit(1)
+        )
+    if strict:
+        raise click.exceptions.Exit(2)
 
 
 def main() -> None:

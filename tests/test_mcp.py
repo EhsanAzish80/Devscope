@@ -14,6 +14,7 @@ from devscope.cli import cli
 from devscope.index.incremental import RepositoryIndexer
 from devscope.mcp.install import install_client
 from devscope.mcp.server import build_server
+from devscope.mcp.tools import DevscopeTools
 from tests.test_comparison import commit, git
 
 
@@ -48,7 +49,7 @@ def test_all_mcp_tools_through_in_memory_sdk(
 ) -> None:
     repo, base = mcp_repo(tmp_path)
     monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "cache"))
-    RepositoryIndexer(repo).build()
+    RepositoryIndexer(repo, ref="main").build()
 
     async def exercise() -> None:
         async with Client(build_server(repo)) as client:
@@ -77,6 +78,16 @@ def test_all_mcp_tools_through_in_memory_sdk(
                 assert list(payload)[0] == "summary"
                 assert len(json.dumps(payload)) < 8_000
 
+            facts = (await client.call_tool("file_risk", {"path": "service.py"})).structured_content
+            assert "risk" not in facts
+            assert "risk_score" not in facts
+            assert "risk" not in json.dumps(facts)
+
+            review = (await client.call_tool("review_changes", {})).structured_content
+            assert "rank" not in json.dumps(review)
+            assert "risk" not in json.dumps(review)
+            assert list(review)[1] == "missing_partners"
+
     asyncio.run(exercise())
 
 
@@ -94,29 +105,80 @@ def test_cold_mcp_call_returns_index_building(
     asyncio.run(exercise())
 
 
+def test_all_tools_share_the_default_base_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, base = mcp_repo(tmp_path)
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "one-ref-cache"))
+    RepositoryIndexer(repo, ref="main").build()
+    tools = DevscopeTools(repo)
+    refs: list[str] = []
+    original = tools.index.ensure
+
+    def tracked(ref: str = "HEAD") -> dict[str, object]:
+        refs.append(ref)
+        return original(ref)
+
+    monkeypatch.setattr(tools.index, "ensure", tracked)
+    assert tools.cochange("service.py")["path"] == "service.py"
+    assert tools.review_changes(base)["base"] == base
+    assert tools.owners("service.py")["path"] == "service.py"
+    assert refs
+    assert set(refs) == {"main"}
+
+
 @pytest.mark.parametrize("client", ["claude-code", "cursor", "codex"])
 def test_installers_merge_and_never_overwrite(tmp_path: Path, client: str) -> None:
     target, added = install_client(tmp_path, client)
     assert target.exists()
     assert "devscope" in target.read_text(encoding="utf-8")
+    assert str(tmp_path) not in target.read_text(encoding="utf-8")
+    assert '"command": "devscope"' in added or 'command = "devscope"' in added
     assert added
     with pytest.raises(ValueError, match="already exists"):
         install_client(tmp_path, client)
 
 
-def test_staged_check_is_advisory_unless_strict(
+@pytest.mark.parametrize("client", ["claude-code", "cursor", "codex"])
+def test_installers_support_portable_uvx_command(tmp_path: Path, client: str) -> None:
+    target, added = install_client(tmp_path, client, "uvx")
+    assert "uvx" in target.read_text(encoding="utf-8")
+    assert "devscope" in added
+    assert str(tmp_path) not in added
+
+
+def test_worktree_check_uses_claude_stop_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, _base = mcp_repo(tmp_path)
     monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "check-cache"))
-    RepositoryIndexer(repo).build()
-    (repo / "service.py").write_text("def value():\n    return 'staged'\n")
-    git(repo, "add", "service.py")
+    RepositoryIndexer(repo, ref="main").build()
+    (repo / "service.py").write_text("def value():\n    return 'unstaged'\n")
+    (repo / "untracked.py").write_text("NEW = True\n")
+    assert DevscopeTools(repo).working_tree_paths() == {"service.py", "untracked.py"}
     runner = CliRunner()
-    advisory = runner.invoke(cli, ["check", str(repo), "--staged", "--format", "agent"])
+    advisory = runner.invoke(
+        cli, ["check", str(repo), "--working-tree", "--format", "claude-stop"]
+    )
     strict = runner.invoke(
-        cli, ["check", str(repo), "--staged", "--format", "agent", "--strict"]
+        cli,
+        ["check", str(repo), "--working-tree", "--format", "claude-stop", "--strict"],
     )
     assert advisory.exit_code == 0
-    assert "model.py usually changes with service.py" in advisory.output
-    assert strict.exit_code == 1
+    output = json.loads(advisory.output)
+    assert output["hookSpecificOutput"]["hookEventName"] == "Stop"
+    assert "model.py usually changes with service.py" in output["hookSpecificOutput"]["additionalContext"]
+    assert strict.exit_code == 2
+    assert strict.stdout == ""
+    assert "model.py usually changes with service.py" in strict.stderr
+
+
+def test_worktree_check_is_silent_without_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _base = mcp_repo(tmp_path)
+    monkeypatch.setenv("DEVSCOPE_CACHE_DIR", str(tmp_path / "silent-cache"))
+    RepositoryIndexer(repo, ref="main").build()
+    result = CliRunner().invoke(cli, ["check", str(repo), "--working-tree"])
+    assert result.exit_code == 0
+    assert result.output == ""

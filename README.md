@@ -26,7 +26,7 @@ reviews. Already installed? Run `pipx upgrade devscope`.
 | --- | --- | --- |
 | Understand a repository | [Explore a repository](#explore-a-repository) | Modules, entry-point candidates, test locations and declared commands |
 | Focus a code review | [Review a PR](#review-a-pr) | Changed files ranked with size, history, co-change and optional coverage evidence |
-| Give an AI coding agent local history | [Connect an MCP client](#connect-an-mcp-client) | Six read-only tools for review, co-change, risk, fixes, owners and blast radius |
+| Give an AI coding agent local history | [Connect an MCP client](#connect-an-mcp-client) | Six read-only tools for changes, co-change, fix facts, owners and blast radius |
 | Share results with reviewers | [Add to GitHub Actions](#add-to-github-actions) | An updated PR comment and downloadable HTML/JSON/Markdown reports |
 
 ## Explore a repository
@@ -75,6 +75,7 @@ Install a project-local MCP entry for Claude Code, Cursor or Codex:
 ```bash
 devscope mcp install --client claude-code --path .
 # or: cursor, codex
+# without a persistent install: add --command uvx
 ```
 
 The installer preserves existing configuration and refuses to replace an existing
@@ -82,13 +83,15 @@ The installer preserves existing configuration and refuses to replace an existin
 `cochange`, `file_risk`, `fix_history`, `owners` and `blast_radius`. It reads local
 Git history without running repository code or using the network. A cold history
 index builds in the background; retry the tool when it returns `index_building`.
+The `file_risk` compatibility name currently returns fix SHAs, churn and owners,
+not a risk score. Codex reads `.codex/config.toml` only after the project is trusted.
 
-For a lightweight pre-commit or agent hook, check staged files without blocking by
+For a lightweight pre-commit or agent hook, check all working-tree files without blocking by
 default:
 
 ```bash
-devscope check . --staged --format agent
-devscope check . --staged --format agent --strict  # opt-in blocking mode
+devscope check . --working-tree --format claude-stop
+devscope check . --working-tree --format claude-stop --strict  # opt-in blocking mode
 ```
 
 ## Add to GitHub Actions
